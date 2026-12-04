@@ -1,0 +1,35 @@
+import assert from 'node:assert/strict';
+import { createRequire } from 'node:module';
+import { resolve } from 'node:path';
+
+const [origin, source] = process.argv.slice(2);
+const { chromium } = createRequire(resolve(source, 'package.json'))('playwright');
+const browser = await chromium.launch({ args: ['--enable-unsafe-swiftshader'] });
+try {
+  const page = await browser.newPage();
+  const errors = [];
+  page.on('pageerror', error => errors.push(error.message));
+  page.on('response', response => {
+    if (response.status() >= 400) errors.push(response.status() + ' ' + response.url());
+  });
+  await page.goto(new URL('/?renderer=webgl&nodes=200&session=0', origin).href);
+  await page.waitForFunction(() => {
+    const status = window.__HELIOS_DIAGNOSTICS__;
+    return status?.ready || status?.error;
+  }, undefined, { timeout: 90000 });
+  const status = await page.evaluate(() => ({
+    ...window.__HELIOS_DIAGNOSTICS__,
+    selectionPanel: Boolean(window.__heliosSelectionPanel),
+    nativeTopology: window.__helios?.network?.__heliosSupportsForceTopology,
+  }));
+  assert.equal(new URL(page.url()).pathname, '/app/');
+  assert.equal(status.ready, true, status.error);
+  assert.equal(status.nodeCount, 200);
+  assert.ok(status.edgeCount > 0);
+  assert.equal(status.selectionPanel, true);
+  assert.equal(status.nativeTopology, true);
+  assert.deepEqual(errors, []);
+  console.log(JSON.stringify({ renderer: status.renderer, nodes: status.nodeCount, edges: status.edgeCount }));
+} finally {
+  await browser.close();
+}

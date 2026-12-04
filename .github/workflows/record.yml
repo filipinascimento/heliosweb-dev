@@ -1,0 +1,47 @@
+name: Record development revision
+
+on:
+  workflow_call:
+    secrets:
+      deploy_key:
+        required: true
+
+permissions:
+  contents: read
+
+jobs:
+  record:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/dev'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          repository: filipinascimento/heliosweb-dev
+          ref: main
+          ssh-key: ${{ secrets.deploy_key }}
+
+      - name: Update the source revision
+        env:
+          SOURCE_REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          case "$SOURCE_REPO" in
+            filipinascimento/helios-web|filipinascimento/helios-network) ;;
+            *) exit 1 ;;
+          esac
+          name=${SOURCE_REPO##*/}
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          for attempt in 1 2 3 4 5; do
+            git fetch origin main
+            git checkout -B main origin/main
+            tip=$(git ls-remote --exit-code "https://github.com/$SOURCE_REPO.git" refs/heads/dev | cut -f1)
+            [[ "$tip" =~ ^[a-f0-9]{40}$ ]]
+            printf '%s\n' "$tip" > "refs/$name"
+            git add "refs/$name"
+            if git diff --cached --quiet; then exit 0; fi
+            git commit -m "Preview $name at ${tip:0:12}"
+            if git push origin HEAD:main; then exit 0; fi
+            sleep "$attempt"
+          done
+          exit 1
