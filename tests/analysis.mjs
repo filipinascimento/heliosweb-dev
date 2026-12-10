@@ -186,10 +186,10 @@ try {
   });
   await method('nodes');
   await page.getByRole('button', { name: 'Calculate', exact: true }).click();
-  await page.getByText('16 nodes', { exact: true }).waitFor();
+  await result.filter({ hasText: '16 nodes' }).waitFor();
   await page.getByLabel('Factor').fill('3');
   await page.getByRole('button', { name: 'Calculate', exact: true }).click();
-  await page.getByText('48 nodes', { exact: true }).waitFor();
+  await result.filter({ hasText: '48 nodes' }).waitFor();
   await page.evaluate(() => removeMethod());
   assert.equal(await choose.inputValue(), 'degree');
   assert.deepEqual(errors, []);
