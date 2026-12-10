@@ -3,6 +3,7 @@ import { analysisMethods, onAnalysisMethodsChanged } from './analysis-methods.js
 
 const networks = new WeakMap();
 const recentViews = new WeakMap();
+const visibleReports = new WeakMap();
 function networkRuns(network) {
   let runs = networks.get(network);
   if (!runs) {
@@ -10,6 +11,10 @@ function networkRuns(network) {
     networks.set(network, runs);
   }
   return runs;
+}
+// Empty workspaces park the previous renderer instead of replacing its network.
+export function cancelAnalysis(network) {
+  for (const run of networks.get(network)?.values() || []) run.controller?.abort();
 }
 function fingerprint(net, p) {
   const version = net.getTopologyVersions();
@@ -78,7 +83,6 @@ function methodEditor(method, ui, h, weights) {
   const progress = el('progress');
   progress.max = 1;
   progress.setAttribute('aria-label', 'Analysis progress');
-  const chart = el('div', null, 'analysis-result');
   const calculate = ui.action('Calculate', async () => {
     if (run.controller) {
       run.controller.abort();
@@ -139,6 +143,7 @@ function methodEditor(method, ui, h, weights) {
       });
       check();
       run.report = {
+        method,
         result,
         params: p,
         stamp: before,
@@ -151,6 +156,8 @@ function methodEditor(method, ui, h, weights) {
         .filter(Boolean)
         .join(' · ');
       run.report.message = run.message;
+      visibleReports.set(net, run.report);
+      run.message = '';
       run.reports.set(p.output || '', run.report);
       if (p.output || p.saveLevels)
         ui.set('analysis.lastRun', { method: method.id, attribute: p.output, time: Date.now() });
@@ -163,7 +170,6 @@ function methodEditor(method, ui, h, weights) {
       notify();
     }
   });
-  let renderedReport, renderedValidity;
   function sync() {
     feedback.textContent = run.message || '';
     const p = values();
@@ -184,40 +190,6 @@ function methodEditor(method, ui, h, weights) {
     progress.hidden = !run.controller;
     if (run.fraction == null) progress.removeAttribute('value');
     else progress.value = run.fraction;
-    const report = run.report;
-    const params = report?.params;
-    const same = !!params && h.network === net && fingerprint(net, params) === report.stamp;
-    const valid = () =>
-      h.network === net &&
-      fingerprint(net, params) === report.stamp &&
-      net.hasNodeAttribute(params.output) &&
-      net.getNodeAttributeVersion(params.output) === report.outputVersion;
-    const current = same && (!params.output || valid());
-    if (report && !same) feedback.textContent = 'Network changed · recalculate';
-    if (same && !current) feedback.textContent = 'Output attribute changed · recalculate';
-    if (report === renderedReport && current === renderedValidity) return;
-    renderedReport = report;
-    renderedValidity = current;
-    chart.replaceChildren();
-    if (!report) return;
-    chart.append(...method.renderResult(report.result));
-    if (params.output) {
-      const actions = el('div', null, 'actions');
-      for (const channel of method.channels || ['color', 'size']) {
-        const map = ui.action('Map to node ' + channel, () => {
-          if (!valid()) {
-            sync();
-            return;
-          }
-          ui.set('style.nodes.' + channel + '.source', params.output);
-          ui.set('style.nodes.channel', channel);
-          ui.show('style', 'nodes');
-        });
-        map.disabled = !current;
-        actions.append(map);
-      }
-      chart.append(actions);
-    }
   }
   run.paint = () => {
     if (form.isConnected && h.network === net) sync();
@@ -226,7 +198,7 @@ function methodEditor(method, ui, h, weights) {
   if (advanced.length) form.append(ui.more('Calculation settings', ...advanced));
   const actions = el('div', null, 'actions');
   actions.append(calculate);
-  form.append(actions, feedback, progress, chart);
+  form.append(actions, feedback, progress);
   reconcile();
   return form;
 }
@@ -254,8 +226,57 @@ export function analysisView(ui, h, weights, { signal } = {}) {
     runs = networkRuns(net);
   const body = el('div'),
     recent = el('div', null, 'analysis-recent');
+  const chart = el('section', null, 'analysis-result');
+  chart.setAttribute('aria-label', 'Analysis result');
+  let renderedReport, renderedValidity;
+  function drawResult() {
+    const report = visibleReports.get(net);
+    if (!report || net !== h.network) return;
+    const { params, method } = report;
+    const same = fingerprint(net, params) === report.stamp;
+    const valid = () =>
+      h.network === net &&
+      fingerprint(net, params) === report.stamp &&
+      net.hasNodeAttribute(params.output) &&
+      net.getNodeAttributeVersion(params.output) === report.outputVersion;
+    const current = same && (!params.output || valid());
+    const validity = same && current ? 'current' : same ? 'attribute' : 'network';
+    if (report === renderedReport && validity === renderedValidity) return;
+    renderedReport = report;
+    renderedValidity = validity;
+    chart.dataset.method = method.id;
+    chart.replaceChildren(
+      el('h3', method.label, 'group-label'),
+      ...method.renderResult(report.result),
+    );
+    const note =
+      validity === 'current'
+        ? report.message
+        : validity === 'network'
+          ? 'Network changed · recalculate'
+          : 'Output attribute changed · recalculate';
+    chart.append(el('small', note, 'analysis-feedback'));
+    if (params.output) {
+      const actions = el('div', null, 'actions');
+      for (const channel of method.channels || ['color', 'size']) {
+        const map = ui.action('Map to node ' + channel, () => {
+          if (!valid()) {
+            drawResult();
+            return;
+          }
+          ui.set('style.nodes.' + channel + '.source', params.output);
+          ui.set('style.nodes.channel', channel);
+          ui.show('style', 'nodes');
+        });
+        map.disabled = !current;
+        actions.append(map);
+      }
+      chart.append(actions);
+    }
+  }
   const recentButtons = new Map();
   function drawRecent() {
+    drawResult();
     const active = new Set();
     for (const [id, run] of runs) {
       const method = methods.find((m) => m.id === id);
@@ -283,14 +304,15 @@ export function analysisView(ui, h, weights, { signal } = {}) {
         });
       }
       for (const [output, report] of run.reports) {
-        if (id === select.value && report === run.report) continue;
+        if (report === visibleReports.get(net)) continue;
         const label = output && output !== id ? method.label + ' · ' + output : method.label;
         entry(id + '\0' + output, label, 'Result', () => {
+          visibleReports.set(net, report);
           if (!run.controller) {
             for (const [key, value] of Object.entries(report.params))
               ui.set('analysis.' + id + '.' + key, value);
             run.report = report;
-            run.message = report.message;
+            run.message = '';
           }
           select.value = id;
           select.onchange();
@@ -332,14 +354,13 @@ export function analysisView(ui, h, weights, { signal } = {}) {
   );
   // Results respond to the inputs of the visible method. Renderer-owned attribute writes can
   // be frequent, so discard unrelated notifications before doing any layout or WASM reads.
-  const unTopology = net.on('topology:changed', () => runs.get(select.value)?.paint?.());
+  const unTopology = net.on('topology:changed', drawResult);
   const unAttr = net.on('attribute:changed', (event) => {
-    const run = runs.get(select.value),
-      p = run?.report?.params;
+    const p = visibleReports.get(net)?.params;
     if (!p) return;
     const { scope, name } = event.detail;
     if ((scope === 'edge' && name === p.weight) || (scope === 'node' && name === p.output))
-      run.paint?.();
+      drawResult();
   });
   signal?.addEventListener(
     'abort',
@@ -357,5 +378,5 @@ export function analysisView(ui, h, weights, { signal } = {}) {
     draw();
   };
   draw();
-  return [ui.group('', ui.row('Method', select), body, recent)];
+  return [ui.group('', ui.row('Method', select), body, chart, recent)];
 }

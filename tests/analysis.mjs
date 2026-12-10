@@ -15,6 +15,8 @@ import Net from '/docs/assets/vendor/helios/helios-network.js';
 import {createControls} from './controls.js';
 import {analyzeView} from './network-views.js';
 import {registerAnalysisMethod} from './analysis-methods.js';
+import {cancelAnalysis} from './analysis-view.js';
+window.park=()=>cancelAnalysis(h.network);
 window.addMethod=registerAnalysisMethod;
 const events=new EventTarget();
 window.h={on(k,f){events.addEventListener(k,f);return ()=>events.removeEventListener(k,f)},requestRender(){}};
@@ -89,7 +91,12 @@ try {
     'community',
   ]) {
     await method(id);
-    if (id === 'strength') await page.getByLabel('Edge weight').selectOption('weight');
+    if (id === 'strength') {
+      assert.equal(await result.getAttribute('data-method'), 'degree');
+      assert.ok(await result.locator('figure').isVisible());
+      assert.ok(await result.getByRole('button', { name: 'Map to node size' }).isVisible());
+      await page.getByLabel('Edge weight').selectOption('weight');
+    }
     if (id === 'betweenness') {
       await page.getByText('Calculation settings', { exact: true }).click();
       await page.getByLabel('Sources per step', { exact: true }).fill('2');
@@ -99,9 +106,9 @@ try {
     if (id === 'betweenness') {
       await method('degree');
       await page.locator('.analysis-recent button').filter({ hasText: 'Betweenness' }).waitFor();
-      await page.getByRole('button', { name: /Show Betweenness centrality.*Result/ }).click();
+      assert.equal(await result.getAttribute('data-method'), 'eigenvector');
     }
-    await result.locator('figure').waitFor();
+    await page.locator('.analysis-result[data-method="' + id + '"] figure').waitFor();
     if (id === 'dimension') assert.equal(await result.locator('path.analysis-line').count(), 2);
     else if (id === 'community')
       assert.ok((await result.locator('.analysis-community').count()) > 0);
@@ -118,7 +125,7 @@ try {
     [['style', 'nodes'], 'community'],
   );
   await page.getByRole('button', { name: 'Replace community', exact: true }).click();
-  await page.getByRole('button', { name: 'Map to node color' }).waitFor();
+  await page.getByRole('button', { name: 'Replace community', exact: true }).waitFor();
   await page.evaluate(() => mount());
   assert.ok((await text(result)).includes('Modularity'));
   await method('degree');
@@ -153,6 +160,16 @@ try {
   await page.getByRole('button', { name: 'Replace betweenness_centrality', exact: true }).click();
   await page.getByRole('button', { name: 'Cancel', exact: true }).click();
   await page.getByText('Canceled', { exact: true }).waitFor();
+  await page.getByRole('button', { name: 'Replace betweenness_centrality', exact: true }).click();
+  const previousVersion = await page.evaluate(() =>
+    h.network.getNodeAttributeVersion('betweenness_centrality'),
+  );
+  await page.evaluate(() => park());
+  await page.getByText('Canceled', { exact: true }).waitFor();
+  assert.equal(
+    await page.evaluate(() => h.network.getNodeAttributeVersion('betweenness_centrality')),
+    previousVersion,
+  );
   await page.getByRole('button', { name: 'Replace betweenness_centrality', exact: true }).click();
   await page.evaluate(() => replace());
   await page.waitForTimeout(100);

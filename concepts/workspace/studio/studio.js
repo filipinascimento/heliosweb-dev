@@ -2,6 +2,7 @@ import {homeView,workspaceGlyph} from './home-view.js';
 import {loadExample} from './workspace-examples.js';
 import { createGraph } from './graph.js';
 import { registerBuiltinPanels } from './builtin-panels.js';
+import { cancelAnalysis } from './analysis-view.js';
 import { getPanel, listPanels, onPanelRegistration } from './panel-registry.js';
 import { icon, el, button, fold } from './catalog.js';
 import { createControls } from './controls.js';
@@ -918,7 +919,10 @@ async function start() {
       $('graph').inert=empty;
       $('arrangements').disabled=empty;
       for(const [key,b] of nav)if(key!=='workspace')b.disabled=empty;
-      if(empty)h.stopLayout();
+      if (empty) {
+        cancelAnalysis(h.network);
+        h.stopLayout();
+      }
     },
     installGraph: async graph => {
       await h.replaceNetwork(graph, {

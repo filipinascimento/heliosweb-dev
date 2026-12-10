@@ -128,3 +128,8 @@
   opacity: 0.72;
   font-size: 0.84em;
 }
+
+.analysis-result:not(:empty) {
+  padding-top: 8px;
+  border-top: 1px solid var(--line);
+}
