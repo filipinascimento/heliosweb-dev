@@ -45,7 +45,7 @@ export async function createGraph() {
     renderer: new URLSearchParams(location.search).get('renderer') || undefined,
     ui: false,
     session: false,
-    quickControls: { areaSelection: true },
+    quickControls: false,
     layout: { type: 'static' },
     camera: { autoFitCoverage: 1, autoFitPaddingRatio: 0.08 },
   });

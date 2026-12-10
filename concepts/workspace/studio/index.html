@@ -20,13 +20,10 @@
             ‹
           </button>
         </div>
-        <button id="document" title="Manage workspaces">
-          <span class="doc-glyph"></span
-          ><span
-            ><small>Workspace</small><b id="docname">Research topics</b></span
-          ><i>⌄</i>
-        </button>
         <nav id="nav" aria-label="Workspace tools"></nav>
+        <button id="arrangements" class="rail-layout" aria-label="Arrange workspace" title="Arrange workspace">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4h18v16H3zM9 4v16m5-7h7"/></svg><span>Arrange</span>
+        </button>
         <div id="context">
           <span class="eyebrow">Network</span>
           <div id="counts"></div>
@@ -37,6 +34,9 @@
       <div id="left" class="dock" aria-label="Left dock"></div>
       <section id="canvas-area" aria-label="Network canvas">
         <div id="graph"></div>
+        <button id="document" class="workspace-switch" title="Switch workspace" aria-haspopup="dialog">
+          <span class="doc-glyph"></span><b id="docname">Research topics</b><span aria-hidden="true">⌄</span>
+        </button>
         <output id="notice" role="status">Opening workspace…</output>
         <button
           id="reopen"

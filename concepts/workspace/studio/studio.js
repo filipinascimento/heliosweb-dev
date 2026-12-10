@@ -1,13 +1,17 @@
-import { HeliosUI } from '/docs/assets/vendor/helios/helios-web.es.js';
 import { createGraph, emptyGraph } from './graph.js';
 import { catalog, sections, icon, el, button, fold } from './catalog.js';
-import { nativeViews } from './native.js';
+import { createControls } from './controls.js';
+import { styleView, sceneView } from './style-views.js';
+import { exploreView, dataView, analyzeView } from './network-views.js';
+import { motionView, figureView, diagnosticsView } from './view-views.js';
+import { mountCanvasTools } from './canvas-tools.js';
+import { markField } from './fields.js';
 import { tables, generator } from './import.js';
 import { createLibrary } from './workspaces.js';
 const $ = (id) => document.getElementById(id);
-let sheetTarget = null;
 let h,
-  native,
+  controls,
+  editTools,
   library,
   focusKey = 'workspace',
   timer,
@@ -112,6 +116,7 @@ function arrangeSnapshot() {
   return {
     focus: focusKey,
     navExpanded: document.body.classList.contains('nav-expanded'),
+    settings: controls.snapshot(),
     placements: [...placements.values()],
     panels: [...document.querySelectorAll('.dock > .module, #floats > .module')]
       .map((box) => panelState(panels.get(box.dataset.key))),
@@ -121,6 +126,8 @@ function restore(a) {
   if (!Array.isArray(a?.panels)) return;
   for (const p of [...panels.values()]) hide(p.key);
   placements.clear();
+  controls.restore(a.settings);
+  editTools?.(controls.get('inspector.edit',false));
   setNavExpanded(a.navExpanded === true);
   for (const item of [...(a.placements || []), ...a.panels]) {
     if (Object.hasOwn(specs, item.key)) placements.set(item.key, item);
@@ -145,7 +152,6 @@ function hide(key) {
   const p = panels.get(key);
   if (!p) return;
   placements.set(key, panelState(p));
-  native.leave(key, p.tab);
   p.box.remove();
   panels.delete(key);
   if (sections[key]) refreshOwner(key);
@@ -252,7 +258,7 @@ function placement(p) {
       close(); hide(p.key); show(owner, tab);
     }));
   } else {
-    const parts = [...native.parts.keys()].filter(id => sections[id].owner === p.key);
+    const parts = Object.keys(sections).filter(id => sections[id].owner === p.key);
     if (parts.length) body.append(heading('Open as separate panel'));
     for (const id of parts) body.append(row(sections[id].name, panels.has(id) ? 'Open' : '↗', () => {
       close(); detach(id);
@@ -306,9 +312,9 @@ function openPanel(key, tab) {
       header = el('div', null, 'module-head'),
       tabs = el('div', null, 'tabs'),
       content = el('div', null, 'module-content'),
-      body = el('div', null, 'toolbody helios-ui');
+      body = el('div', null, 'toolbody');
     const saved = placements.get(key);
-    p = { key, box, tabs, body, width: Math.max(240, Math.min(650, saved?.width || 332)), pinned: false, tab: null };
+    p = { key, box, tabs, body, width: Math.max(240, Math.min(650, saved?.width || (key === 'style' || key === 'data' ? 390 : 322))), pinned: false, tab: null };
     const pin = button('', () => { setPinned(p, !p.pinned); scheduleDraft(); }, 'pin');
     pin.append(icon('pin'));
     pin.setAttribute('aria-label', 'Keep ' + spec.name + ' open');
@@ -318,7 +324,6 @@ function openPanel(key, tab) {
     box.dataset.key = key;
     tabs.setAttribute('role', 'tablist');
     tabs.setAttribute('aria-label', spec.name);
-    body.dataset.theme = 'dark';
     content.append(body);
     const menu = button('⋯', () => placement(p), 'place');
     menu.setAttribute('aria-label', 'Arrange ' + spec.name);
@@ -363,8 +368,8 @@ function openPanel(key, tab) {
   }
   // Old Scene links and saved tabs now land on the grouped Scene surface.
   const remembered = tab || p.tab || placements.get(key)?.tab;
-  const target = Object.hasOwn(spec.tabs, remembered) ? remembered : Object.keys(spec.tabs)[0];
-  if (target !== p.tab || (sheetTarget && key === 'explore' && target === 'inspect')) paint(p, target);
+  const target = key === 'workspace' && remembered === 'debug' ? 'history' : Object.hasOwn(spec.tabs, remembered) ? remembered : Object.keys(spec.tabs)[0];
+  if (target !== p.tab) paint(p, target);
   return p;
 }
 function show(key, tab) {
@@ -379,7 +384,6 @@ function show(key, tab) {
   scheduleDraft();
 }
 function paint(p, tab) {
-  if (p.tab) native.leave(p.key, p.tab);
   p.body.onSelection = null;
   p.tab = tab;
   p.box.dataset.tab = tab;
@@ -388,7 +392,8 @@ function paint(p, tab) {
   p.body.replaceChildren();
   const { key, body } = p;
   if (sections[key]) {
-    body.append(native.parts.get(key));
+    if (!controls.parts.has(key)) view(sections[key].owner, sections[key].tab);
+    body.append(controls.parts.get(key));
     return;
   }
   if (key === 'workspace') {
@@ -403,7 +408,7 @@ function paint(p, tab) {
     exportView(body, tab);
     return;
   }
-  const views = native.view(key, tab);
+  const views = view(key, tab);
   for (const view of views) {
     const part = view.dataset.section;
     if (part && panels.has(part)) {
@@ -413,40 +418,30 @@ function paint(p, tab) {
       }));
     } else body.append(view);
   }
-  if (
-    key === 'explore' &&
-    tab === 'inspect' &&
-    sheetTarget &&
-    sheetTarget.network === h.network
-  ) {
-    const { scope, id } = sheetTarget;
-    const item = h.inspectElement(scope, id);
-    sheetTarget = null;
-    if (item) {
-      const summary = el('div', null, 'sheet-inspect');
-      summary.append(heading('Selected ' + scope + ' · ' + id));
-      for (const field of item.attributes.filter(
-        (f) => !f.name.startsWith('_'),
-      )) {
-        const line = el('div', null, 'summary-line');
-        line.append(el('span', field.name), el('b', String(field.value ?? '')));
-        summary.append(line);
-      }
-      body.prepend(summary);
-      body.onSelection = () => {
-        const ids = h.behavior.selection.state[scope === 'node' ? 'selectedNodes' : 'selectedEdges'];
-        if (ids.size !== 1 || !ids.has(id)) summary.remove();
-      };
-    }
-  }
-  if (key === 'analyze')
-    body.append(
-      button('Map a result to node color', () => {
-        show('style', 'nodes');
-        native.editColor();
-      }),
-    );
+
 }
+
+function view(key, tab) {
+  if (key === 'output') return figureView(controls,h);
+  const views = { style: styleView, scene: sceneView, explore: exploreView, data: dataView, analyze: analyzeView, motion: motionView };
+  return views[key](tab, controls, h);
+}
+
+function openNetwork() {
+  const input = el('input');
+  input.type = 'file';
+  input.accept = '.xnet,.zxnet,.bxnet,.gml,.gt,.gt.zst';
+  input.onchange = run(async () => {
+    const file = input.files[0];
+    if (!file) return;
+    const suffix = file.name.toLowerCase().replace(/\.zst$/, '').split('.').pop();
+    await h.loadNetwork(file, { format:suffix });
+    show('data','nodes');
+    notice('Opened ' + file.name);
+  });
+  input.click();
+}
+
 function repaintDoc() {
   const p = panels.get('workspace');
   if (p) paint(p, p.tab);
@@ -465,11 +460,53 @@ function workspaceAction(fn, msg) {
     }
   });
 }
+function inspectField(scope,name) {
+  controls.set('data.fields.active',scope + '.' + name);
+  controls.set('data.fields.scope','All');
+  show('data','fields');
+  // An inspector can send the user to an already open attribute table.
+  paint(panels.get('data'),'fields');
+}
+
+function workspaceMenu() {
+  const body = dialog('Workspaces');
+  const list = el('div');
+  body.append(list);
+  library.list().then(docs => {
+    for (const item of docs) list.append(row(item.name,
+      item.id === library.current().id ? 'Current' : item.saved.nodes + ' nodes',
+      workspaceAction(async () => { close(); await library.open(item.id); })));
+  });
+  body.append(actions(button('New…',newDialog), button('Open file…',() => {close();pickWorkspace();}),
+    button('Manage…',() => {close();show('workspace','documents');}),
+    button('Arrange…',arrangementsMenu)));
+}
+let previousArrangement;
+function arrangementsMenu() {
+  const body = dialog('Arrange workspace');
+  const presets = [
+    ['Explore','Workspace contents',[['workspace','contents','right']]],
+    ['Inspect data','Table and inspector',[['data','nodes','bottom'],['explore','inspect','right']]],
+    ['Design a figure','Mapping and figure preview',[['style','nodes','left'],['output','figure','right']]],
+  ];
+  for (const [name,caption,items] of presets) body.append(row(name,caption,() => {
+    previousArrangement = arrangeSnapshot();
+    restore({...previousArrangement, placements:previousArrangement.placements,
+      focus:items.at(-1)[0], panels:items.map(([key,tab,dock]) => ({key,tab,dock,pinned:items.length > 1,
+        width:key === 'data' && dock === 'bottom' ? 560 : key === 'style' ? 390 : 322}))});
+    close();scheduleDraft();
+  }));
+  if (previousArrangement) body.append(row('Undo arrangement','',() => {
+    const before = previousArrangement;
+    previousArrangement = null;
+    restore({...before,settings:controls.snapshot()});close();scheduleDraft();
+  }));
+}
 function workspaceView(body, tab) {
   const doc = library?.current();
   const name = doc?.name || 'Research topics';
   if (tab === 'debug') {
-    body.append(native.debug);
+    body.append(...diagnosticsView(controls,h));
     return;
   }
   if (tab === 'contents') {
@@ -485,7 +522,8 @@ function workspaceView(body, tab) {
     }
     const identity = el('div', null, 'identity');
     identity.append(docLine, nums);
-    body.append(identity);
+    body.append(identity, actions(button('Open network…', openNetwork),
+      button('Save workspace', workspaceAction(() => library.save(), 'Saved workspace'))));
     const field = h.behavior.mappers.getChannelConfig('node', 'color');
     const source =
       [field?.attributes].flat().filter(Boolean).join(', ') || 'Fixed value';
@@ -521,7 +559,7 @@ function workspaceView(body, tab) {
         'explore',
         'filter',
         'Graph filters',
-        (h.behavior.filter?.filters()?.rules?.length || 0) + ' active rules',
+        (h.behavior.filters?.filters()?.rules?.length || 0) + ' active rules',
       ),
       linkTo(
         'analyze',
@@ -585,7 +623,7 @@ function workspaceView(body, tab) {
         ),
       ),
       heading('Network file'),
-      button('Open a network…', () => show('data', 'network')),
+      button('Open a network…', openNetwork),
       el('p', 'XNet, BXNet, ZXNet, GML or GT.', 'meta'),
       heading('Workspace file'),
       button('Open a workspace…', pickWorkspace),
@@ -636,7 +674,7 @@ function workspaceView(body, tab) {
     };
     const l = el('label');
     l.append(check, document.createTextNode(' Retain a local recovery draft'));
-    body.append(fold('Recovery settings', l));
+    body.append(fold('Recovery settings', l), fold('Diagnostics', ...diagnosticsView(controls,h)));
   }
 }
 function newDialog() {
@@ -816,7 +854,12 @@ function table(body, tab) {
       .slice(0, 4)
       .map((a) => a.name);
     for (const key of ['ID', ...(nodes ? [] : ['From', 'To']), ...keys])
-      head.append(el('th', key));
+      {
+        const th = el('th');
+        if (keys.includes(key)) th.append(markField(button(key, () => inspectField(scope,key), 'field-link'),key));
+        else th.textContent = key;
+        head.append(th);
+      }
     const rows = t.createTBody();
     for (const item of items) {
       const r = rows.insertRow();
@@ -826,6 +869,7 @@ function table(body, tab) {
         draw();
       };
       r.classList.toggle('selected', selected().has(item.id));
+      r.ondblclick = () => { pick(); show('explore','inspect'); };
       r.onclick = (event) => { if (!event.target.closest('button')) pick(); };
       r.insertCell().append(button(String(item.id), pick, ''));
       if (!nodes) {
@@ -861,16 +905,7 @@ function table(body, tab) {
     actions(
       prev,
       next,
-      button('Inspect selection', () => {
-        const selectedIds = selected();
-        if (selectedIds.size === 1)
-          sheetTarget = {
-            scope,
-            id: selectedIds.values().next().value,
-            network,
-          };
-        show('explore', 'inspect');
-      }),
+      button('Inspect selection', () => show('explore', 'inspect')),
     ),
   );
   draw();
@@ -883,20 +918,17 @@ function table(body, tab) {
 }
 async function start() {
   h = await createGraph();
-  const ui = new HeliosUI({ helios: h, allowDrag: true, theme: 'dark' });
-  native = nativeViews(h, ui);
-  for (const [id, node] of native.parts) {
-    specs[id] = { name: sections[id].name, tabs: { controls: 'Controls' } };
-    node.dataset.section = id;
-    const head = node.querySelector('.effect-heading');
-    if (head) {
-      const separate = button('', () => detach(id), 'detach');
-      separate.title = 'Open ' + sections[id].name + ' as a separate panel';
-      separate.setAttribute('aria-label', separate.title);
-      separate.append(icon('detach'));
-      head.append(separate);
-    }
+  controls = createControls({show:(key,tab) => {
+    const existing = panels.get(key);
+    const refresh = existing && existing.tab === tab;
+    show(key,tab);
+    if (refresh) paint(existing,tab);
+  },detach,openNetwork,onChange:() => {editTools?.(controls.get('inspector.edit',false)); scheduleDraft();}});
+  controls.inspectField = inspectField;
+  for (const [id, part] of Object.entries(sections)) {
+    specs[id] = { name: part.name, tabs: { controls: 'Controls' } };
   }
+  editTools = mountCanvasTools(h,show);
   const desktop = matchMedia('(min-width:801px)');
   const updateInsets = () => {
     const gap = 8;
@@ -906,7 +938,9 @@ async function start() {
     };
     const bottom = extent('bottom', 'height');
     $('studio').style.setProperty('--bottom-space', bottom + 'px');
-    h.overlayInsets({ left: extent('left', 'width'), right: extent('right', 'width'), bottom });
+    const right = extent('right','width');
+    $('canvas-area').style.setProperty('--tool-right',right + 'px');
+    h.overlayInsets({ top:40, left:extent('left','width'), right, bottom:bottom + 44 });
   };
   const dockObserver = new ResizeObserver(updateInsets);
   for (const id of ['left', 'right', 'bottom']) dockObserver.observe($(id));
@@ -918,7 +952,7 @@ async function start() {
       if (nav.size) $('nav').append(el('hr', null, 'navgroup'));
     }
     const b = button('', () => show(key), '');
-    const shortName = {workspace:'Home', data:'Data', explore:'Inspect', analyze:'Analyze', style:'Style', motion:'Layout', scene:'Scene', output:'Export'}[key];
+    const shortName = {workspace:'Home', data:'Data', explore:'Inspector', analyze:'Analyze', style:'Mapping', motion:'Layout', scene:'Scene', output:'Export'}[key];
     b.title = meta.name;
     b.setAttribute('aria-label', meta.name);
     b.append(icon(key), el('span', shortName, 'nav-short'), el('span', meta.name, 'nav-long'));
@@ -963,7 +997,8 @@ async function start() {
   if (Object.hasOwn(specs, tool)) show(tool, route.get('tab'));
   stats();
   repaintDoc();
-  $('document').onclick = () => show('workspace', 'documents');
+  $('document').onclick = workspaceMenu;
+  $('arrangements').onclick = arrangementsMenu;
   $('save').onclick = workspaceAction(() => library.save(), 'Saved workspace');
   $('fold').onclick = () => {
     setNavExpanded(!document.body.classList.contains('nav-expanded'));
@@ -974,11 +1009,14 @@ async function start() {
     if (!String(e.detail?.reason).includes('hover')) {
       stats();
       panels.get('data')?.body.onSelection?.();
-      panels.get('explore')?.body.onSelection?.();
+      editTools?.(controls.get('inspector.edit',false));
+      const explore = panels.get('explore');
+      if (explore && ['inspect','select'].includes(explore.tab)) paint(explore, explore.tab);
       if (panels.get('workspace')?.tab === 'contents') repaintDoc();
     }
   });
   h.on('network:replaced', () => {
+    controls.parts.clear();
     stats();
     for (const p of panels.values()) paint(p, p.tab);
     scheduleDraft();

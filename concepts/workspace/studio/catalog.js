@@ -7,7 +7,6 @@ export const catalog = {
       documents: 'Documents',
       import: 'Import',
       history: 'History',
-      debug: 'Diagnostics',
     },
   },
   data: {
@@ -40,7 +39,7 @@ export const catalog = {
     },
   },
   style: {
-    name: 'Appearance',
+    name: 'Mapping & style',
     group: 'View',
     tabs: {
       nodes: 'Nodes',
