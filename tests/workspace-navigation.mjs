@@ -1,0 +1,72 @@
+// Exercise the navigation on a fresh workspace in the packaged Studio.
+import assert from 'node:assert/strict';
+import { createRequire } from 'node:module';
+import { resolve } from 'node:path';
+const [origin, checkout] = process.argv.slice(2);
+const engines = createRequire(resolve(checkout,'package.json'))('playwright');
+const engine = process.env.ENGINE || 'chromium';
+const browser = await engines[engine].launch(engine === 'chromium' ? {args:['--enable-unsafe-swiftshader']} : {});
+try {
+  const page = await browser.newPage({viewport:{width:1200,height:800}});
+  page.setDefaultTimeout(10000);
+  const errors=[];
+  page.on('pageerror',error=>errors.push(error.message));
+  await page.goto(new URL('/concepts/workspace/studio/?renderer=webgl',origin).href);
+  await page.waitForSelector('body[data-ready]',{timeout:90000});
+  const workspace=page.locator('.module[data-key=workspace]');
+  const saved=state=>page.waitForSelector('#save[data-state="'+state+'"]');
+  const files=page.locator('#library #document');
+  const drawer=page.locator('#workspace-drawer');
+  await saved('saved');
+  await files.click();
+  await drawer.getByRole('button',{name:'Open Les Misérables'}).click();
+  await page.waitForFunction(()=>document.querySelector('#docname').textContent==='Les Misérables');
+  assert.equal(await drawer.isVisible(),false);
+  assert.equal(await workspace.getByLabel('Network name').inputValue(),'Les Misérables');
+  assert.equal(await workspace.locator('dd').first().innerText(),'77');
+  const menu=page.getByRole('button',{name:'Helios Web menu'});
+  await menu.click();
+  const links=page.getByRole('navigation',{name:'Helios Web links'});
+  assert.equal(await links.getByRole('link',{name:'Helios Web website'}).getAttribute('href'),'https://heliosweb.io/');
+  await page.keyboard.press('Escape');
+  assert.equal(await links.isVisible(),false);
+  await saved('saved');
+
+  await workspace.getByLabel('Workspace name').fill('Character study');
+  await workspace.getByLabel('Workspace name').press('Enter');
+  await page.waitForFunction(()=>document.querySelector('#docname').textContent==='Character study');
+  await workspace.getByLabel('Network name').fill('Co-appearances');
+  await workspace.getByLabel('Network name').press('Enter');
+  await saved('dirty');
+  await saved('draft');
+  await page.locator('#save').click();
+  await saved('saved');
+  await page.reload();
+  await page.waitForSelector('body[data-ready]');
+  assert.equal(await workspace.getByLabel('Network name').inputValue(),'Co-appearances');
+  assert.equal(await workspace.getByLabel('Workspace name').inputValue(),'Character study');
+  await saved('saved');
+
+  await page.locator('#arrangements').click();
+  await page.getByRole('button',{name:/Design a figure/}).click();
+  await page.locator('#left [data-key=style]').waitFor();
+  await page.locator('#arrangements').click();
+  await page.getByRole('button',{name:/Reset arrangement/}).click();
+  await page.locator('#right [data-key=workspace]').waitFor();
+  assert.equal(await page.locator('.module').count(),1);
+  assert.equal(await workspace.getByLabel('Network name').inputValue(),'Co-appearances');
+  await page.locator('#arrangements').click();
+  await page.getByRole('button',{name:'Undo arrangement'}).click();
+  await page.locator('#left [data-key=style]').waitFor();
+  const tabs=page.locator('[data-key=style] [role=tab]');
+  assert.equal(await tabs.locator('svg').count(),5);
+
+  await page.setViewportSize({width:390,height:844});
+  await files.click();
+  await drawer.getByRole('button',{name:'Open Character study'}).waitFor();
+  const box=await drawer.boundingBox();
+  assert.ok(box.x>=0 && box.y>=0 && box.x+box.width<=390 && box.y+box.height<=844);
+  await drawer.getByRole('button',{name:'Close workspaces'}).click();
+  assert.deepEqual(errors,[]);
+  console.log(engine+': workspace drawer, names, graph summary, saved state, navigation, reset and undo passed');
+} finally { await browser.close(); }

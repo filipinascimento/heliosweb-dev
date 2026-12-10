@@ -4,14 +4,15 @@ import { createGraph } from './graph.js';
 import { registerBuiltinPanels } from './builtin-panels.js';
 import { cancelAnalysis } from './analysis-view.js';
 import { getPanel, listPanels, onPanelRegistration } from './panel-registry.js';
-import { icon, el, button, fold } from './catalog.js';
+import { icon, tabIcon, el, button, fold } from './catalog.js';
 import { createControls } from './controls.js';
 import { diagnosticsView } from './view-views.js';
 import { enablePanelDragging, addWidthHandle } from './panel-drag.js';
 import { mountCanvasTools } from './canvas-tools.js';
-import { markField } from './fields.js';
+import { mountDataTable } from './data-table.js';
 import { tables, generator } from './import.js';
 import { createLibrary } from './workspaces.js';
+import { workspaceOverview } from './workspace-overview.js';
 const $ = (id) => document.getElementById(id);
 let h,
   controls,
@@ -112,17 +113,60 @@ function stats() {
   $('selection-count').textContent =
     sel.selectedNodes.size + sel.selectedEdges.size + ' selected';
 }
-function scheduleDraft() {
-  if (
-    !ready ||
-    transition ||
-    localStorage.getItem('helios-studio.autodraft') === 'off'
-  )
-    return;
+let revision = 0, dirty = false;
+function saveIndicator(state) {
+  const save = $('save');
+  save.dataset.state = state;
+  const labels = {saved:'Saved',dirty:'Unsaved',draft:'Draft',saving:'Saving…',error:'Retry save'};
+  $('save-label').textContent = labels[state];
+  const stamp = library?.current()?.saved?.modified;
+  save.title = {
+    saved: stamp ? 'Workspace saved at ' + new Date(stamp).toLocaleTimeString() : 'Workspace saved',
+    dirty:'Unsaved changes · Save workspace',
+    draft:'Local recovery draft kept · Save workspace',
+    saving:'Saving workspace…',error:'Save failed · Retry',
+  }[state];
+  save.querySelector('path').setAttribute('d',state === 'saved' ? 'M3 12l6 6L21 5' :
+    'M5 3h12l3 3v15H4V3z M8 3v6h8V3 M8 20v-7h8v7');
+}
+function queueDraft() {
+  if (localStorage.getItem('helios-studio.autodraft') === 'off') return;
   clearTimeout(draftTimer);
+  const before = revision;
   draftTimer = setTimeout(() => {
-    if (!transition) run(() => library.draft())();
-  }, 1500);
+    if (transition || !dirty || revision !== before) return;
+    run(async () => {
+      await library.draft();
+      if (dirty && revision === before) saveIndicator('draft');
+    })();
+  },1500);
+}
+function scheduleDraft() {
+  if (!ready || transition) return;
+  dirty = true;
+  revision++;
+  saveIndicator('dirty');
+  queueDraft();
+}
+async function saveCurrent() {
+  const before = revision, id = library.current().id;
+  clearTimeout(draftTimer);
+  saveIndicator('saving');
+  try {
+    await library.save();
+  } catch (error) {
+    saveIndicator('error');
+    throw error;
+  }
+  if (id !== library.current().id) return;
+  if (before === revision) {dirty = false; saveIndicator('saved');}
+  notice('Saved workspace');
+}
+function adopted(record) {
+  revision++;
+  dirty = !!record.draft;
+  saveIndicator(dirty ? 'draft' : 'saved');
+  previousArrangement = null;
 }
 function panelState(p) {
   return {
@@ -382,6 +426,13 @@ function openPanel(key, tab) {
         },
         '',
       );
+      const glyph = tabIcon(id,spec.tabIcons?.[id]);
+      if (glyph) {
+        b.title = label;
+        b.setAttribute('aria-label',label);
+        b.replaceChildren(glyph,el('span',label));
+        b.classList.add('illustrated-tab');
+      }
       b.setAttribute('role', 'tab');
       b.dataset.tab = id;
       tabs.append(b);
@@ -446,7 +497,7 @@ function openNetwork() {
   const input = el('input');
   input.type = 'file';
   input.accept = '.xnet,.zxnet,.bxnet,.gml,.gt,.gt.zst';
-  input.onchange = run(async () => {
+  input.onchange = workspaceAction(async () => {
     const file = input.files[0];
     if (!file) return;
     const suffix = file.name.toLowerCase().replace(/\.zst$/, '').split('.').pop();
@@ -491,22 +542,47 @@ function manageDocument(item) {
     button('Duplicate',workspaceAction(async()=>{await library.duplicate(item.id);close();show('workspace','contents');},'Duplicated workspace')),
     button('Download',run(async()=>{close();dl(await library.pack(item.id),item.name+'.helios-workspace');}))));
   if(item.id===library.current().id)area.append(button('Save workspace',workspaceAction(async()=>{
-    await library.save();close();
+    await saveCurrent();close();
   },'Saved workspace')));
   input.select();
 }
-function renderHome(body,fromDialog=false){
-  const leave=()=>{if(fromDialog)close();};
+function renderHome(body,fromDrawer=false){
+  const leave=()=>{if(fromDrawer)$('workspace-drawer').hidePopover();};
   homeView({body,library,
     onOpen:item=>workspaceAction(async()=>{leave();await library.open(item.id);})(),
     onExample:sample=>workspaceAction(async()=>{leave();await library.openExample(sample,loadExample);})(),
-    onManage:manageDocument,onNew:newDialog,onImport:()=>{leave();pickWorkspace();}});
+    onManage:item=>{leave();manageDocument(item);},onNew:()=>{leave();newDialog();},onImport:()=>{leave();pickWorkspace();}});
 }
 window.addEventListener('studio:storage-upgrade-blocked',()=>{
   $('notice').hidden=false;
   $('notice').textContent='Close other Helios Studio tabs to update the workspace library.';
 });
-function workspaceMenu(){renderHome(dialog('Workspaces'),true);}
+function configureWorkspaceDrawer() {
+  const trigger = $('document'), drawer = $('workspace-drawer');
+  trigger.popoverTargetElement = drawer;
+  const position = () => {
+    const rect = trigger.getBoundingClientRect();
+    if (matchMedia('(max-width:800px)').matches) {
+      drawer.style.left = '6px';
+      drawer.style.top = 'auto';
+      drawer.style.bottom = (innerHeight - rect.top + 5) + 'px';
+    } else {
+      drawer.style.left = (rect.right + 7) + 'px';
+      drawer.style.top = Math.max(5,rect.top) + 'px';
+      drawer.style.bottom = 'auto';
+    }
+  };
+  drawer.addEventListener('beforetoggle', event => {
+    const open = event.newState === 'open';
+    trigger.setAttribute('aria-expanded',String(open));
+    if (!open) return;
+    position();
+    $('workspace-list').replaceChildren();
+    renderHome($('workspace-list'),true);
+  });
+  $('close-workspaces').onclick = () => drawer.hidePopover();
+  window.addEventListener('resize', () => { if (drawer.matches(':popover-open')) position(); });
+}
 let previousArrangement;
 function arrangementsMenu() {
   const body = dialog('Arrange workspace');
@@ -522,20 +598,29 @@ function arrangementsMenu() {
         width:key === 'data' && dock === 'bottom' ? 560 : key === 'style' ? 390 : 322}))});
     close();scheduleDraft();
   }));
+  body.append(row('Reset arrangement','Restore the default panel positions and widths',() => {
+    previousArrangement = arrangeSnapshot();
+    restore({settings:controls.snapshot(),focus:'workspace',panels:[{key:'workspace',tab:'contents',dock:'right'}]});
+    close();scheduleDraft();
+  }));
   if (previousArrangement) body.append(row('Undo arrangement','',() => {
     const before = previousArrangement;
     previousArrangement = null;
     restore({...before,settings:controls.snapshot()});close();scheduleDraft();
   }));
 }
-function workspaceView(body, tab) {
+function workspaceView(body, tab, signal) {
   const doc = library?.current();
   if (tab === 'debug') {
     body.append(...diagnosticsView(controls,h));
     return;
   }
   if (tab === 'contents' || tab === 'documents') {
-    renderHome(body);
+    if (doc) workspaceOverview(body,{
+      doc, network:library.empty() ? null : h.network,
+      rename:name => library.rename(name), changed:scheduleDraft,
+      notice, arrangements:arrangementsMenu, recovery:recoveryToggle, signal,
+    });
   } else if (tab === 'import') {
     body.append(
       actions(
@@ -561,7 +646,7 @@ function workspaceView(body, tab) {
         row(
           'Last explicit save',
           new Date(doc.saved.modified).toLocaleTimeString(),
-          workspaceAction(() => library.revert(), 'Restored last save'),
+          workspaceAction(async()=>{await library.revert(); adopted(library.current());}, 'Restored last save'),
         ),
       );
       if (doc.previous)
@@ -570,7 +655,7 @@ function workspaceView(body, tab) {
             'Previous save',
             new Date(doc.previous.modified).toLocaleTimeString(),
             workspaceAction(
-              () => library.previous(),
+              async()=>{await library.previous(); adopted(library.current());},
               'Restored previous revision',
             ),
           ),
@@ -585,22 +670,21 @@ function workspaceView(body, tab) {
           ),
         );
     }
-    const check = el('input');
-    check.type = 'checkbox';
-    check.checked = localStorage.getItem('helios-studio.autodraft') !== 'off';
-    check.onchange = () => {
-      localStorage.setItem(
-        'helios-studio.autodraft',
-        check.checked ? 'on' : 'off',
-      );
-      clearTimeout(draftTimer);
-      if (check.checked) scheduleDraft();
-    };
-    const l = el('label');
-    l.append(check, document.createTextNode(' Retain a local recovery draft'));
-    body.append(fold('Recovery settings', l));
     if(!library?.empty())body.append(fold('Diagnostics', ...diagnosticsView(controls,h)));
   }
+}
+function recoveryToggle() {
+  const check = el('input');
+  check.type = 'checkbox';
+  check.checked = localStorage.getItem('helios-studio.autodraft') !== 'off';
+  check.onchange = () => {
+    localStorage.setItem('helios-studio.autodraft',check.checked?'on':'off');
+    clearTimeout(draftTimer);
+    if (check.checked && dirty) queueDraft();
+  };
+  const label = el('label',null,'workspace-recovery');
+  label.append(check,document.createTextNode('Keep a local recovery draft'));
+  return label;
 }
 function newDialog() {
   const body = dialog('New workspace'),
@@ -677,161 +761,8 @@ function exportView(body, tab) {
     ),
   );
 }
-function table(body, tab) {
-  const scope = tab === 'nodes' ? 'node' : 'edge',
-    network = h.network,
-    nodes = scope === 'node';
-  const count = nodes ? network.nodeCount : network.edgeCount,
-    search = el('input', null, 'field');
-  const names = nodes
-    ? network.getNodeAttributeNames()
-    : network.getEdgeAttributeNames();
-  const name = names.find((n) =>
-    ['topic', 'name', 'label'].includes(n.toLowerCase()),
-  );
-  search.type = 'search';
-  search.placeholder = name ? 'Find by ID or ' + name : 'Find by ID';
-  search.setAttribute('aria-label', search.placeholder);
-  const wrap = el('div', null, 'sheet-wrap'),
-    feedback = el('small', null, 'meta'),
-    only = el('input');
-  only.type = 'checkbox';
-  const onlyLabel = el('label');
-  onlyLabel.append(only, document.createTextNode(' Selected rows'));
-  let offset = 0,
-    revision = 0,
-    matches = null;
-  const slice = (from, to) =>
-    network.withBufferAccess(
-      () =>
-        Array.from(
-          (nodes ? network.nodeIndices : network.edgeIndices).subarray(
-            from,
-            to,
-          ),
-        ),
-      nodes ? { nodeIndices: true } : { edgeIndices: true },
-    );
-  const selected = () =>
-    h.behavior.selection.state[nodes ? 'selectedNodes' : 'selectedEdges'];
-  async function find() {
-    const current = ++revision,
-      term = search.value.trim().toLowerCase();
-    offset = 0;
-    if (!term && !only.checked) {
-      matches = null;
-      draw();
-      return;
-    }
-    const result = [];
-    for (let i = 0; i < count; i += 512) {
-      if (
-        current !== revision ||
-        !body.contains(search) ||
-        h.network !== network
-      )
-        return;
-      for (const id of slice(i, i + 512)) {
-        if (only.checked && !selected().has(id)) continue;
-        if (!term || String(id) === term) {
-          result.push(id);
-          continue;
-        }
-        if (name) {
-          const value = h
-            .inspectElement(scope, id)
-            ?.attributes.find((a) => a.name === name)?.value;
-          if (
-            String(value ?? '')
-              .toLowerCase()
-              .includes(term)
-          )
-            result.push(id);
-        }
-      }
-      if (count > 512)
-        await new Promise((resolve) => requestAnimationFrame(resolve));
-    }
-    matches = result;
-    draw();
-  }
-  function draw() {
-    wrap.replaceChildren();
-    const t = el('table', null, 'sheet-table'),
-      head = t.createTHead().insertRow();
-    const ids = matches
-        ? matches.slice(offset, offset + 25)
-        : slice(offset, offset + 25),
-      items = ids.map((id) => h.inspectElement(scope, id));
-    const keys = (items[0]?.attributes || [])
-      .filter((a) => !a.name.startsWith('_'))
-      .slice(0, 4)
-      .map((a) => a.name);
-    for (const key of ['ID', ...(nodes ? [] : ['From', 'To']), ...keys])
-      {
-        const th = el('th');
-        if (keys.includes(key)) th.append(markField(button(key, () => inspectField(scope,key), 'field-link'),key));
-        else th.textContent = key;
-        head.append(th);
-      }
-    const rows = t.createTBody();
-    for (const item of items) {
-      const r = rows.insertRow();
-      r.dataset.id = item.id;
-      const pick = event => {
-        const toggle = event.metaKey || event.ctrlKey;
-        const mode = toggle && selected().has(item.id) ? 'remove' :
-          event.shiftKey || toggle ? 'add' : 'replace';
-        h.behavior.selection[nodes ? 'selectNodes' : 'selectEdges']([item.id], {mode});
-      };
-      r.classList.toggle('selected', selected().has(item.id));
-      // Keep the row mounted between clicks so all engines produce the double click.
-      r.ondblclick = () => show('explore','inspect');
-      r.onclick = event => { if (!event.target.closest('button')) pick(event); };
-      r.insertCell().append(button(String(item.id), pick, ''));
-      if (!nodes) {
-        r.insertCell().textContent = item.source;
-        r.insertCell().textContent = item.target;
-      }
-      for (const key of keys)
-        r.insertCell().textContent =
-          item.attributes.find((a) => a.name === key)?.value ?? '';
-    }
-    wrap.append(t);
-    const total = matches ? matches.length : count;
-    feedback.textContent = total
-      ? offset + 1 + '–' + (offset + ids.length) + ' of ' + total
-      : 'No rows';
-    prev.disabled = offset === 0;
-    next.disabled = offset + 25 >= total;
-  }
-  const prev = button('Previous', () => {
-      offset -= 25;
-      draw();
-    }),
-    next = button('Next', () => {
-      offset += 25;
-      draw();
-    });
-  only.onchange = search.oninput = find;
-  body.append(
-    search,
-    onlyLabel,
-    wrap,
-    feedback,
-    actions(
-      prev,
-      next,
-      button('Inspect selection', () => show('explore', 'inspect')),
-    ),
-  );
-  draw();
-  body.onSelection = () => {
-    if (only.checked) find();
-    else
-      for (const r of wrap.querySelectorAll('tr[data-id]'))
-        r.classList.toggle('selected', selected().has(+r.dataset.id));
-  };
+function table(body, tab, signal) {
+  mountDataTable(body,tab,h,{signal,inspect:()=>show('explore','inspect'),inspectField});
 }
 function renderNavigation() {
   const active = document.activeElement?.dataset.panel;
@@ -887,11 +818,10 @@ async function start() {
     const canvas = $('canvas-area');
     canvas.style.setProperty('--tool-left', left + 'px');
     canvas.style.setProperty('--tool-right', right + 'px');
-    canvas.style.setProperty('--switch-width', $('document').offsetWidth + 'px');
-    h.overlayInsets({ top:40, left, right:right + canvas.querySelector('.canvas-tool-corner').offsetWidth + gap, bottom });
+    h.overlayInsets({ top:8, left, right:right + canvas.querySelector('.canvas-tool-corner').offsetWidth + gap, bottom });
   };
   const dockObserver = new ResizeObserver(updateInsets);
-  for (const id of ['left', 'right', 'bottom', 'document']) dockObserver.observe($(id));
+  for (const id of ['left', 'right', 'bottom']) dockObserver.observe($(id));
   desktop.addEventListener('change', updateInsets);
   renderNavigation();
   onPanelRegistration(() => {
@@ -911,7 +841,7 @@ async function start() {
     button('Generate…',openGenerator,'home-secondary'));
   $('canvas-area').append(welcome);
   library = createLibrary({
-    h,
+    h, onAdopt:adopted, isDirty:()=>dirty,
     arrangement: arrangeSnapshot,
     arrange: restore,
     showEmpty:empty => {
@@ -960,16 +890,20 @@ async function start() {
   else if (getPanel(tool)) show(tool, route.get('tab'));
   stats();
   repaintDoc();
-  $('document').onclick = workspaceMenu;
+  configureWorkspaceDrawer();
   $('arrangements').onclick = arrangementsMenu;
-  $('save').onclick = workspaceAction(() => library.save(), 'Saved workspace');
+  $('save').onclick = run(saveCurrent);
   $('fold').onclick = () => {
     setNavExpanded(!document.body.classList.contains('nav-expanded'));
     scheduleDraft();
   };
   $('reopen').onclick = () => document.body.classList.toggle('mobile-nav');
   h.behavior.selection.on('change', (e) => {
-    if (!String(e.detail?.reason).includes('hover')) {
+    const reason = e.detail?.reason;
+    // The selection behavior also reports every network attribute write, including renderer bookkeeping.
+    if (['node-selection','edge-selection','node-selection-set','edge-selection-set','clear',
+        'selector-rules','restore-attribute','options','binding'].includes(reason)) {
+      scheduleDraft();
       stats();
       panels.get('data')?.body.onSelection?.();
       editTools?.(controls.get('inspector.edit',false));
@@ -978,16 +912,30 @@ async function start() {
 
     }
   });
+  let networkListeners;
+  const observeNetwork = () => {
+    networkListeners?.abort();
+    networkListeners = new AbortController();
+    const options = {signal:networkListeners.signal};
+    h.network.on('topology:changed',scheduleDraft,options);
+    h.network.on('attribute:changed',event => {
+      if (!String(event.detail?.name || '').startsWith('_helios_')) scheduleDraft();
+    },options);
+  };
+  observeNetwork();
   h.on('network:replaced', () => {
+    observeNetwork();
     controls.parts.clear();
     stats();
     for (const p of panels.values()) paint(p, p.tab);
     scheduleDraft();
   });
-  for (const event of ['change', 'pointerup', 'keyup'])
-    document.addEventListener(event, (e) => {
-      if (!e.target.closest('#dialog')) scheduleDraft();
-    });
+  h.on('camera:move', event => {
+    if (['user','interaction','ui'].includes(event.detail?.origin)) scheduleDraft();
+  });
+  document.addEventListener('click', event => {
+    if (event.target.closest('.simulation-controls button,.start-force,.canvas-tool-column button')) scheduleDraft();
+  });
   document.addEventListener('keydown', (e) => {
     if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 's') {
       e.preventDefault();

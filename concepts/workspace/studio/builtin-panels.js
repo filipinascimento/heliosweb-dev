@@ -12,12 +12,13 @@ const mount =
 export function registerBuiltinPanels({ workspaceView, table, exportView }) {
   registerPanel({
     id: 'workspace',
-    name: 'Home',
+    name: 'Workspace',
+    shortName: 'Overview',
     group: 'Project',
     openTab: 'contents',
-    tabs: { contents: 'Workspaces', import: 'Import', history: 'History' },
+    tabs: { contents: 'Overview', import: 'Import', history: 'History' },
     resolveTab: (tab) => (tab === 'debug' ? 'history' : tab),
-    render: ({ body, tab }) => workspaceView(body, tab),
+    render: ({ body, tab, signal }) => workspaceView(body, tab, signal),
   });
   registerPanel({
     id: 'data',
@@ -28,7 +29,7 @@ export function registerBuiltinPanels({ workspaceView, table, exportView }) {
     tabs: { network: 'Network', nodes: 'Nodes', edges: 'Edges', fields: 'Attributes' },
     render: (context) =>
       ['nodes', 'edges'].includes(context.tab)
-        ? table(context.body, context.tab)
+        ? table(context.body, context.tab, context.signal)
         : mount(dataView)(context),
   });
   registerPanel({

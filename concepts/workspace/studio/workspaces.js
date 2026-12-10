@@ -52,7 +52,7 @@ const put = (record) =>
 const get = (id) => access('documents', 'readonly', (tx) => tx.objectStore('documents').get(id));
 const all = () => access(summaryKey, 'readonly', (tx) => tx.objectStore(summaryKey).getAll());
 const dataKey = 'helios-studio.active.v1';
-export function createLibrary({ h, arrangement, arrange, installGraph, showEmpty, onName }) {
+export function createLibrary({ h, arrangement, arrange, installGraph, showEmpty, onName, onAdopt, isDirty }) {
   let current = null,
     empty = false;
   function setEmpty(value) {
@@ -102,6 +102,7 @@ export function createLibrary({ h, arrangement, arrange, installGraph, showEmpty
     current = record;
     localStorage.setItem(dataKey, record.id);
     onName(record.name, metadata(record).icon);
+    onAdopt(record);
   }
   async function create(name, snapshot, id = crypto.randomUUID(), icon = 'network') {
     const rec = {
@@ -117,9 +118,10 @@ export function createLibrary({ h, arrangement, arrange, installGraph, showEmpty
     return rec;
   }
   async function draft() {
-    if (current) {
-      current.draft = await capture();
-      await put(current);
+    if (current && isDirty()) {
+      const snapshot = await capture();
+      await put({...current,draft:snapshot});
+      current.draft = snapshot;
     }
   }
   async function open(id) {
@@ -131,16 +133,15 @@ export function createLibrary({ h, arrangement, arrange, installGraph, showEmpty
       await apply(rec.draft || rec.saved);
       adopt(rec);
     } catch (error) {
-      if (current?.draft) await apply(current.draft);
+      if (current) await apply(current.draft || current.saved);
       throw error;
     }
   }
   async function save() {
     const snapshot = await capture();
-    current.previous = current.saved;
-    current.saved = snapshot;
-    current.draft = null;
-    await put(current);
+    const next = {...current,previous:current.saved,saved:snapshot,draft:null};
+    await put(next);
+    current = next;
   }
   async function pack(id = current.id) {
     const doc = id === current.id ? current : await get(id);
@@ -183,7 +184,7 @@ export function createLibrary({ h, arrangement, arrange, installGraph, showEmpty
       await apply(state);
       await create(String(name || 'Imported workspace'), state, crypto.randomUUID(), icon);
     } catch (error) {
-      if (current?.draft) await apply(current.draft);
+      if (current) await apply(current.draft || current.saved);
       throw error;
     }
   }
@@ -215,14 +216,17 @@ export function createLibrary({ h, arrangement, arrange, installGraph, showEmpty
       if (!name.trim()) throw Error('Enter a workspace name');
       const record = id === current.id ? current : await get(id);
       if (!record) throw Error('Workspace could not be found');
-      record.name = name.trim();
-      await put(record);
-      if (id === current.id) onName(record.name, metadata(record).icon);
+      const renamed = { ...record, name: name.trim() };
+      await put(renamed);
+      if (id === current.id) {
+        current = renamed;
+        onName(current.name, metadata(current).icon);
+      }
     }),
     duplicate: serial(async (id = current.id) => {
       if (id !== current.id) await open(id);
       await draft();
-      await create(current.name + ' copy', current.draft, crypto.randomUUID(), current.icon);
+      await create(current.name + ' copy', current.draft || current.saved, crypto.randomUUID(), current.icon);
     }),
     openExample: serial(async (example, make) => {
       if (await get(example.id)) {
@@ -237,7 +241,7 @@ export function createLibrary({ h, arrangement, arrange, installGraph, showEmpty
         configure(h);
         await create(example.name, await capture(), example.id, example.icon);
       } catch (error) {
-        if (current?.draft) await apply(current.draft);
+        if (current) await apply(current.draft || current.saved);
         throw error;
       }
     }),
@@ -252,7 +256,7 @@ export function createLibrary({ h, arrangement, arrange, installGraph, showEmpty
         arrange(initial);
         await create(name.trim() || 'Untitled workspace', await capture());
       } catch (error) {
-        if (current?.draft) await apply(current.draft);
+        if (current) await apply(current.draft || current.saved);
         throw error;
       }
     }),
@@ -262,10 +266,13 @@ export function createLibrary({ h, arrangement, arrange, installGraph, showEmpty
       try {
         await installGraph(network);
         setEmpty(false);
-        if (intoBlank) await save();
+        if (intoBlank) {
+          await save();
+          adopt(current);
+        }
         else await create(name, await capture());
       } catch (error) {
-        if (current?.draft) await apply(current.draft);
+        if (current) await apply(current.draft || current.saved);
         throw error;
       }
     }),
@@ -275,8 +282,9 @@ export function createLibrary({ h, arrangement, arrange, installGraph, showEmpty
         await h.loadNetwork(file, { format });
         setEmpty(false);
         await save();
+        adopt(current);
       } catch (error) {
-        if (current?.draft) await apply(current.draft);
+        if (current) await apply(current.draft || current.saved);
         throw error;
       }
     }),

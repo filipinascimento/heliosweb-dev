@@ -1,3 +1,5 @@
+import { el } from './catalog.js';
+import { AttributeType } from '/docs/assets/vendor/helios/helios-network.js';
 import { lightDirection } from './light-direction.js';
 import { palettePicker } from './palette-picker.js';
 import { mappingBoard } from './mapping-board.js';
@@ -159,7 +161,54 @@ function mapping(ui, h, tab) {
         ? 'Layout'
         : 'Fixed value';
   }
-  let board;
+  let board,
+    inspectedAttribute = null;
+  function channelSource(key) {
+    return ui.get(prefix + '.' + key + '.source', defaultSource(key));
+  }
+  function choose(key) {
+    inspectedAttribute = null;
+    ui.set(prefix + '.channel', key);
+    draw();
+  }
+  function connect(key, attr, original) {
+    if (attr !== null && !types(key, attr).length) return;
+    if (original && key !== original)
+      ui.set(prefix + '.' + original + '.source', unassignedSource(original));
+    ui.set(prefix + '.' + key + '.source', attr ?? unassignedSource(key));
+    choose(key);
+  }
+  function showEditor(editor) {
+    if (root.firstElementChild === board) root.lastElementChild.replaceWith(editor);
+    else root.replaceChildren(board, editor);
+    board.updateSelection(ui.get(prefix + '.channel', 'color'), inspectedAttribute);
+  }
+  function attributeOptions(attr) {
+    const info = getInfo(attr);
+    const type = Object.entries(AttributeType).find(([, value]) => value === info.type)?.[0] ?? 'Other';
+    const controls = [
+      ui.row('Data type', el('span', info.dimension > 1 ? type + ' × ' + info.dimension : type)),
+    ];
+    const mapped = el('div', null, 'actions');
+    const destinations = el('select');
+    destinations.append(new Option('Choose visual…', ''));
+    for (const [key, label] of Object.entries(channels[tab])) {
+      if (channelSource(key) === attr) mapped.append(ui.action(label, () => choose(key)));
+      else if (types(key, attr).length) destinations.append(new Option(label, key));
+    }
+    if (mapped.childElementCount) controls.push(ui.row('Used by', mapped));
+    if (destinations.options.length > 1) {
+      destinations.onchange = () => {
+        if (destinations.value) connect(destinations.value, attr);
+      };
+      controls.push(ui.row('Connect to', destinations));
+    }
+    controls.push(
+      ui.action('View attribute data', () => ui.inspectField(tab === 'edges' ? 'edge' : 'node', attr)),
+    );
+    return ui.group(attr + ' attribute', ...controls);
+  }
+
   function unassignedSource(key) {
     return tab === 'labels' ? 'Label settings' : key === 'position' ? 'Layout' : 'Fixed value';
   }
@@ -210,21 +259,16 @@ function mapping(ui, h, tab) {
         return numeric(info?.type) ? '#' : 'Aa';
       },
       selected: channel,
-      sourceFor: (key) => ui.get(prefix + '.' + key + '.source', defaultSource(key)),
-      choose(key) {
-        ui.set(prefix + '.channel', key);
-        draw();
-      },
+      sourceFor: channelSource,
+      choose,
+      chooseAttribute(name) { inspectedAttribute = name; draw(); },
       canConnect: (key, attr) => !!types(key, attr).length,
-      connect(key, attr, original) {
-        if (attr !== null && !types(key, attr).length) return;
-        if (original && key !== original)
-          ui.set(prefix + '.' + original + '.source', unassignedSource(original));
-        ui.set(prefix + '.channel', key);
-        ui.set(prefix + '.' + key + '.source', attr ?? unassignedSource(key));
-        draw();
-      },
+      connect,
     });
+    if (inspectedAttribute) {
+      showEditor(attributeOptions(inspectedAttribute));
+      return;
+    }
     const controls = [
       r.s(
         'Source attribute',
@@ -444,10 +488,7 @@ function mapping(ui, h, tab) {
         ),
       );
     if (names.includes(source)) controls.push(ui.action('Disconnect', () => board.disconnectSelected()));
-    const editor = ui.group(channels[tab][channel], ...controls);
-    if (root.firstElementChild === board) root.lastElementChild.replaceWith(editor);
-    else root.replaceChildren(board, editor);
-    board.updateSelection(channel);
+    showEditor(ui.group(channels[tab][channel] + ' mapping', ...controls));
     for (const summary of root.querySelectorAll('details > summary'))
       if (openDetails.has(summary.textContent)) summary.parentElement.open = true;
   }
@@ -495,37 +536,67 @@ function edgeGeometry(ui) {
 }
 function labelAppearance(ui, h) {
   const r = rows(ui, 'style.labels.display');
-  return ui.group(
-    'Label display',
-    r.s('Visibility', 'visibility', ['Off', 'Auto labels', 'Selected only'], 'Auto labels'),
-    r.s(
-      'Text source',
-      'source',
-      ['Auto', 'Node ID', ...fields(h, 'nodes')],
-      fields(h, 'nodes').includes('Topic') ? 'Topic' : 'Auto',
-    ),
-    r.n('Font scale', 'scale', 1, { sliderMin: 0.1, sliderMax: 4, step: 0.05 }),
-    ui.more(
-      'Typography & placement',
-      r.x('Font family', 'family', 'system-ui'),
-      r.c('Text color', 'fill', '#ffffff'),
-      r.n('Text alpha', 'alpha', 1, { sliderMin: 0, sliderMax: 1, step: 0.01 }),
-      r.c('Outline color', 'outline', '#101319'),
-      r.n('Outline alpha', 'outlineAlpha', 1, { sliderMin: 0, sliderMax: 1, step: 0.01 }),
-      r.n('Outline width', 'width', 1, { sliderMin: 0, sliderMax: 5, step: 0.05 }),
-      r.n('Offset', 'offset', 3, { sliderMin: 0, sliderMax: 25, step: 0.1 }),
-      r.n('Maximum characters', 'chars', 50, { sliderMin: 1, sliderMax: 120, step: 1 }),
-      r.n('Maximum lines', 'lines', 2),
-    ),
-    ui.more(
-      'Visibility budget',
-      r.n('Maximum labels', 'budget', 5, { sliderMin: 0, sliderMax: 100, step: 1 }),
-      r.n('Minimum screen radius', 'radius', 0, { sliderMin: 0, sliderMax: 100, step: 0.1 }),
-      r.s('Stability', 'stability', presets, 'Balanced'),
-      r.s('Responsiveness', 'responsiveness', presets, 'Balanced'),
-    ),
-  );
+  const related = el('div');
+  related.id = 'studio-label-settings';
+  const modes = { Off: 'off', 'Auto labels': 'auto', 'Selected only': 'selected-only' };
+  const currentMode = h.labels().mode;
+  const initial = Object.keys(modes).find((label) => modes[label] === currentMode) ?? 'Off';
+  function sync(value) {
+    if (modes[value] !== h.labels().mode) h.labels({ mode: modes[value] });
+    related.hidden = value === 'Off';
+    if (!related.hidden && !related.childElementCount) addSettings();
+  }
+  const visibility = ui.select('style.labels.display.visibility', Object.keys(modes), initial, sync);
+  visibility.setAttribute('aria-controls', related.id);
+  function addSettings() {
+    related.append(
+      r.s(
+        'Text source',
+        'source',
+        ['Auto', 'Node ID', ...fields(h, 'nodes')],
+        fields(h, 'nodes').includes('Topic') ? 'Topic' : 'Auto',
+      ),
+      r.n('Font scale', 'scale', 1, { sliderMin: 0.1, sliderMax: 4, step: 0.05 }),
+      ui.more(
+        'Typography & placement',
+        r.x('Font family', 'family', 'system-ui'),
+        r.c('Text color', 'fill', '#ffffff'),
+        r.n('Text alpha', 'alpha', 1, { sliderMin: 0, sliderMax: 1, step: 0.01 }),
+        r.c('Outline color', 'outline', '#101319'),
+        r.n('Outline alpha', 'outlineAlpha', 1, { sliderMin: 0, sliderMax: 1, step: 0.01 }),
+        r.n('Outline width', 'width', 1, { sliderMin: 0, sliderMax: 5, step: 0.05 }),
+        r.n('Offset', 'offset', 3, { sliderMin: 0, sliderMax: 25, step: 0.1 }),
+        r.n('Maximum characters', 'chars', 50, { sliderMin: 1, sliderMax: 120, step: 1 }),
+        r.n('Maximum lines', 'lines', 2),
+      ),
+      ui.more(
+        'Visibility budget',
+        r.n('Maximum labels', 'budget', 5, { sliderMin: 0, sliderMax: 100, step: 1 }),
+        r.n('Minimum screen radius', 'radius', 0, { sliderMin: 0, sliderMax: 100, step: 0.1 }),
+        r.s('Stability', 'stability', presets, 'Balanced'),
+        r.s('Responsiveness', 'responsiveness', presets, 'Balanced'),
+      ),
+      mapping(ui, h, 'labels'),
+    );
+  }
+  sync(visibility.value);
+  return ui.group('Label display', ui.row('Visibility', visibility), related);
 }
+
+// Show the owning switch even when its optional layer is hidden. Retaining
+// the settings element preserves its current controls when it is switched on again.
+function layerSwitch(ui, key, label, enabled, settings, apply) {
+  settings.id = key.replaceAll('.', '-') + '-settings';
+  const switcher = ui.toggle(key, enabled, (value) => {
+    settings.hidden = !value;
+    apply(value);
+  });
+  switcher.setAttribute('aria-controls', settings.id);
+  settings.hidden = !switcher.checked;
+  if (enabled !== switcher.checked) apply(switcher.checked);
+  return ui.row(label, switcher);
+}
+
 function density(ui, h) {
   const r = rows(ui, 'style.density');
   const attributes = fields(h, 'nodes').filter((name) => {
@@ -569,8 +640,7 @@ function density(ui, h) {
     const cfg = h.density();
     root.replaceChildren(
       ui.group(
-        'Density layer',
-        r.t('Show density', 'show', false),
+        '',
         r.s('Property', 'property', choices, 'Uniform', (value) => {
           if (value === against) ui.set('style.density.against', 'None');
           draw();
@@ -601,15 +671,25 @@ function density(ui, h) {
       ),
     );
   }
-  draw();
-  return [root];
+  const power = layerSwitch(
+    ui,
+    'style.density.show',
+    'Show density',
+    h.density().enabled,
+    root,
+    (value) => {
+      h.density({ enabled: value });
+      if (value && !root.childElementCount) draw();
+    },
+  );
+  if (!root.hidden && !root.childElementCount) draw();
+  return [ui.group('Density layer', power, root)];
 }
-function legends(ui) {
+function legends(ui, h) {
+  if (ui.parts.has('legends')) return ui.parts.get('legends');
   const r = rows(ui, 'style.legends');
-  return ui.part(
-    'legends',
-    'Legends',
-    r.t('Show legends', 'show', true),
+  const settings = el('div');
+  settings.append(
     r.t('Node colors', 'nodes', true),
     r.t('Edge colors', 'edges', false),
     r.t('Node sizes', 'size', false),
@@ -625,102 +705,174 @@ function legends(ui) {
       r.n('Maximum rows', 'rows', 12, { sliderMin: 1, sliderMax: 30, step: 1 }),
     ),
   );
+  const power = layerSwitch(
+    ui,
+    'style.legends.show',
+    'Show legends',
+    h.legends().enabled,
+    settings,
+    (value) => h.legends({ enabled: value }),
+  );
+  return ui.part('legends', 'Legends', power, settings);
 }
 export function styleView(tab, ui, h) {
-  if (tab === 'legends') return [legends(ui)];
+  if (tab === 'legends') return [legends(ui, h)];
   if (tab === 'density') return density(ui, h);
-  if (tab === 'labels') return [labelAppearance(ui, h), mapping(ui, h, tab)];
+  if (tab === 'labels') return [labelAppearance(ui, h)];
   return [mapping(ui, h, tab), tab === 'edges' ? edgeGeometry(ui) : nodeScale(ui)];
 }
 
-export function sceneView(tab, ui) {
+export function sceneView(tab, ui, h) {
+  function effect(id, title, key, accessor, content) {
+    if (ui.parts.has(id)) return ui.parts.get(id);
+    const body = document.createElement('div');
+    body.className = 'effect-settings';
+    body.id = 'scene-' + id + '-settings';
+    const initial = h[accessor]();
+    const state = document.createElement('span');
+    state.className = 'effect-state';
+    function sync(enabled) {
+      body.hidden = !enabled;
+      state.textContent = enabled ? 'On' : 'Off';
+      if (h[accessor]() !== enabled) h[accessor](enabled);
+    }
+    const toggle = ui.toggle('scene.' + key, initial, sync);
+    toggle.setAttribute('aria-label', 'Enable ' + title.toLowerCase());
+    toggle.setAttribute('aria-controls', body.id);
+    const label = document.createElement('label');
+    label.className = 'effect-power';
+    label.append(document.createTextNode('Enable ' + title.toLowerCase()), state, toggle);
+    body.append(...content());
+    sync(toggle.checked);
+    return ui.part(id, title, label, body);
+  }
+  function amount(label, key, prop, limits) {
+    const input = ui.number('scene.' + key, h[prop](), limits);
+    input.addEventListener('change', () => h[prop](input.valueAsNumber));
+    if (input.valueAsNumber !== h[prop]()) h[prop](input.valueAsNumber);
+    return ui.row(label, input);
+  }
+  function target(label, key, prop) {
+    const toggle = ui.toggle('scene.' + key, h[prop](), value => h[prop](value));
+    if (toggle.checked !== h[prop]()) h[prop](toggle.checked);
+    return ui.row(label, toggle);
+  }
+  function tint(label, key, prop) {
+    const hex = '#' + Array.from(h[prop]()).slice(0, 3).map(v => Math.round(v * 255).toString(16).padStart(2, '0')).join('');
+    const input = ui.color('scene.' + key, hex);
+    const apply = () => {
+      const rgb = input.value.slice(1).match(/../g).map(v => parseInt(v, 16)/255);
+      h[prop]([...rgb, h[prop]()[3] ?? 1]);
+    };
+    input.addEventListener('input', apply);
+    input.addEventListener('change', apply);
+    if (input.value !== hex) apply();
+    return ui.row(label, input);
+  }
+  function choice(label, key, prop, options) {
+    const current = options.find(([value]) => value === h[prop]());
+    const select = ui.select('scene.' + key, options.map(([, text])=>text), current[1], name => h[prop](options.find(([, text])=>text === name)[0]));
+    const value = options.find(([, text])=>text === select.value)[0];
+    if (value !== h[prop]()) h[prop](value);
+    return ui.row(label, select);
+  }
   const r = rows(ui, 'scene');
-  if (tab === 'advanced')
+  if (tab === 'advanced') {
+    const timing = ui.more(
+      'Timing & interaction',
+      amount('Slow frame threshold (ms)', 'slow', 'edgeAdaptiveQualitySlowFrameThresholdMs', { sliderMin: 4, sliderMax: 100, step: 1 }),
+      amount('Consecutive slow frames', 'frames', 'edgeAdaptiveQualitySlowFrameConsecutiveFrames', { sliderMin: 1, sliderMax: 60, step: 1 }),
+      amount('Probe interval (ms)', 'probe', 'edgeAdaptiveQualityProbeIntervalMs', { sliderMin: 100, sliderMax: 10000, step: 50 }),
+      amount('Interaction hold (ms)', 'hold', 'edgeAdaptiveQualityInteractionHoldMs', { sliderMin: 0, sliderMax: 1000, step: 10 }),
+      target('Fast during camera motion', 'fastCamera', 'edgeAdaptiveQualityFastDuringCamera'),
+      target('Fast during layout', 'fastLayout', 'edgeAdaptiveQualityFastDuringLayout'),
+    );
+    const adaptive = ui.toggle('scene.adaptive', h.edgeAdaptiveQualityEnabled(), active => {
+      h.edgeAdaptiveQualityEnabled(active);
+      timing.hidden = !active;
+    });
+    if (adaptive.checked !== h.edgeAdaptiveQualityEnabled()) h.edgeAdaptiveQualityEnabled(adaptive.checked);
+    timing.hidden = !adaptive.checked;
     return [
       ui.group(
         'Rendering',
-        r.s('Supersampling', 'samples', ['Off', 'Auto', '2×'], 'Auto'),
-        r.n('Semantic zoom exponent', 'zoom', 1, { sliderMin: 0, sliderMax: 2, step: 0.01 }),
-        r.t('Blend nodes', 'blendNodes', false),
-        r.t('Edge depth write', 'depth', false),
-        r.t('Clamp edge widths', 'clamp', true),
+        choice('Supersampling', 'samples', 'supersampling', [['off', 'Off'], ['auto', 'Auto'], ['2x', '2×']]),
+        amount('Semantic zoom exponent', 'zoom', 'semanticZoomExponent', { sliderMin: 0, sliderMax: 2, step: 0.01 }),
+        target('Blend nodes', 'blendNodes', 'nodeBlendWithEdges'),
+        target('Edge depth write', 'depth', 'edgeDepthWrite'),
+        target('Clamp edge widths', 'clamp', 'edgeWidthClampToNodeDiameter'),
       ),
       ui.group(
         'Edge performance',
-        r.t('Fast edge lines', 'fast', false),
-        r.t('Adaptive edges', 'adaptive', true),
-        ui.more(
-          'Timing & interaction',
-          r.n('Slow frame threshold (ms)', 'slow', 30, { sliderMin: 4, sliderMax: 100, step: 1 }),
-          r.n('Averaging frames', 'frames', 8, { sliderMin: 1, sliderMax: 60, step: 1 }),
-          r.n('Probe interval (ms)', 'probe', 1000, { sliderMin: 100, sliderMax: 10000, step: 50 }),
-          r.n('Interaction hold (ms)', 'hold', 200, { sliderMin: 0, sliderMax: 1000, step: 10 }),
-          r.t('Fast during camera motion', 'fastCamera', true),
-          r.t('Fast during layout', 'fastLayout', true),
-        ),
+        target('Fast edge lines', 'fast', 'edgeFastRendering'),
+        ui.row('Adaptive edges', adaptive),
+        timing,
       ),
     ];
+  }
+  const alpha = ui.number('scene.alpha', h.background()[3] ?? 1, { min: 0, max: 1, step: 0.05 });
+  const applyAlpha = () => h.background([...h.background().slice(0,3), alpha.valueAsNumber]);
+  alpha.addEventListener('change', applyAlpha);
+  if (alpha.valueAsNumber !== h.background()[3]) applyAlpha();
+  const mode = ['2D','3D'].includes(ui.get('scene.dim')) ? ui.get('scene.dim').toLowerCase() : h.mode();
+  if (h.mode() !== mode) h.setMode(mode);
   return [
     ui.group(
       'Canvas',
-      r.seg('Dimension', 'dim', ['2D', '3D'], '2D'),
-      r.c('Background', 'background', '#101319'),
-      r.s(
-        'Blending',
-        'blend',
-        [
-          'Alpha',
-          'Smooth',
-          'Additive',
-          'Screen',
-          'Max',
-          'Additive (normalized)',
-          'Additive (tonemapped)',
-          'Additive (normalized bright)',
-        ],
-        'Smooth',
-      ),
+      r.seg('Dimension', 'dim', ['2D', '3D'], mode.toUpperCase(), value => h.setMode(value.toLowerCase())),
+      tint('Background', 'background', 'background'),
+      choice('Blending', 'blend', 'edgeTransparencyMode', [
+        ['alpha','Alpha'], ['weighted','Smooth'], ['additive','Additive'], ['screen','Screen'], ['max','Max'],
+        ['additive-normalized','Additive (normalized)'], ['additive-tonemapped','Additive (tonemapped)'],
+        ['additive-normalized-bright','Additive (normalized bright)'],
+      ]),
       ui.more(
         'Background & theme',
-        r.n('Background alpha', 'alpha', 1, { min: 0, max: 1, step: 0.05 }),
+        ui.row('Background alpha', alpha),
         r.seg('Interface theme', 'theme', ['Light', 'Dark'], 'Dark'),
       ),
     ),
-    ui.part(
-      'shading',
-      'Shading',
-      r.t('Directional light', 'lit', false),
-      lightDirection(ui),
-      r.c('Light color', 'light', '#ffffff'),
-      r.n('Diffuse intensity', 'diffuse', 0.5, { sliderMin: 0, sliderMax: 2, step: 0.02 }),
-      ui.more(
-        'Material & targets',
-        r.t('Shade nodes', 'shadeNodes', true),
-        r.t('Shade edges', 'shadeEdges', true),
-        r.c('Ambient top', 'top', '#ffffff'),
-        r.c('Ambient bottom', 'bottom', '#687180'),
-        r.n('Ambient intensity', 'ambient', 0.5, { sliderMin: 0, sliderMax: 2, step: 0.02 }),
-        r.c('Specular color', 'specColor', '#ffffff'),
-        r.n('Specular intensity', 'spec', 0.3, { sliderMin: 0, sliderMax: 2, step: 0.02 }),
-        r.n('Shininess', 'shininess', 32, { sliderMin: 1, sliderMax: 128, step: 1 }),
-      ),
-    ),
-    ui.part(
-      'occlusion',
-      'Ambient occlusion',
-      r.t('Contact shadows', 'ao', false),
-      r.n('Strength', 'strength', 1.5, { sliderMin: 0, sliderMax: 5, step: 0.05 }),
-      r.n('Radius', 'radius', 50, { sliderMin: 0, sliderMax: 100, step: 0.1 }),
-      ui.more(
-        'Sampling & targets',
-        r.s('Mode', 'aoMode', ['Fast SSAO', 'Smooth SSAO'], 'Fast SSAO'),
-        r.s('Quality', 'quality', ['Low', 'Medium', 'High', 'Ultra'], 'Medium'),
-        r.t('Include nodes', 'aoNodes', true),
-        r.t('Include edges', 'aoEdges', true),
-        r.n('Bias', 'bias', 0.01, { sliderMin: 0, sliderMax: 1, step: 0.01 }),
-        r.n('Fast scale', 'fastScale', 1, { sliderMin: 0, sliderMax: 4, step: 0.05 }),
-        r.n('Fast shift', 'fastShift', 0, { sliderMin: -1, sliderMax: 1, step: 0.02 }),
-      ),
-    ),
+    effect('shading', 'Shading', 'lit', 'shadedEnabled', () => {
+      const initial = h.shadedLightDirection();
+      const saved = String(ui.get('scene.direction', initial)).split(',').map(Number);
+      if (saved.length === 3 && saved.every(Number.isFinite) && Math.hypot(...saved) > 0) h.shadedLightDirection(saved);
+      return [
+        lightDirection(ui, initial, vector => h.shadedLightDirection(vector)),
+        tint('Light color', 'light', 'shadedLightColor'),
+        amount('Diffuse intensity', 'diffuse', 'shadedDiffuseStrength', { min: 0, sliderMax: 2, step: 0.02 }),
+        ui.more('Material & targets',
+          target('Shade nodes', 'shadeNodes', 'shadedNodes'),
+          target('Shade edges', 'shadeEdges', 'shadedEdges'),
+          tint('Ambient top', 'top', 'shadedAmbientTopColor'),
+          tint('Ambient bottom', 'bottom', 'shadedAmbientBottomColor'),
+          amount('Ambient intensity', 'ambient', 'shadedAmbientStrength', { min: 0, sliderMax: 2, step: 0.02 }),
+          tint('Specular color', 'specColor', 'shadedSpecularColor'),
+          amount('Specular intensity', 'spec', 'shadedSpecularStrength', { min: 0, sliderMax: 2, step: 0.02 }),
+          amount('Shininess', 'shininess', 'shadedShininess', { min: 1, sliderMax: 128, step: 1 }),
+        ),
+      ];
+    }),
+    effect('occlusion', 'Ambient occlusion', 'ao', 'ambientOcclusionEnabled', () => {
+      const mode = choice('Mode', 'aoMode', 'ambientOcclusionMode', [['fast','Fast SSAO'],['smooth','Smooth SSAO']]);
+      const fast = document.createElement('div');
+      fast.append(
+        amount('Intensity scale', 'fastScale', 'ambientOcclusionIntensityScale', { min: 0, sliderMax: 4, step: 0.05 }),
+        amount('Intensity shift', 'fastShift', 'ambientOcclusionIntensityShift', { min: 0, sliderMax: 1, step: 0.02 }),
+      );
+      const syncMode = () => { fast.hidden = h.ambientOcclusionMode() !== 'fast'; };
+      mode.addEventListener('change', syncMode);
+      syncMode();
+      return [
+        amount('Strength', 'strength', 'ambientOcclusionStrength', { min: 0, sliderMax: 5, step: 0.05 }),
+        amount('Radius', 'radius', 'ambientOcclusionRadius', { min: 1, sliderMax: 100, step: 0.1 }),
+        ui.more('Sampling & targets', mode,
+          choice('Quality', 'quality', 'ambientOcclusionQuality', ['Low','Medium','High','Ultra'].map(name => [name.toLowerCase(), name])),
+          target('Include nodes', 'aoNodes', 'ambientOcclusionNodes'),
+          target('Include edges', 'aoEdges', 'ambientOcclusionEdges'),
+          amount('Bias', 'bias', 'ambientOcclusionBias', { min: 0, sliderMax: 1, step: 0.01 }),
+          fast,
+        ),
+      ];
+    }),
   ];
 }

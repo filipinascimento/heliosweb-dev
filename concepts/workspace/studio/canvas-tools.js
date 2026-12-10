@@ -50,12 +50,37 @@ export function mountCanvasTools(h, show) {
   root.setAttribute('aria-label','Canvas tools');
   const edit = el('div',null,'canvas-tool-row'), camera = el('div',null,'canvas-tool-column');
   const actions = el('div',null,'canvas-tool-actions');
-  const corner = el('a',null,'canvas-tool-corner');
-  corner.href = 'https://heliosweb.io/';
-  corner.target = '_blank';
-  corner.rel = 'noopener';
-  corner.title = 'Helios Web';
-  corner.setAttribute('aria-label','Helios Web');
+  const corner = button('', null, 'canvas-tool-corner');
+  corner.title = 'Helios Web menu';
+  corner.setAttribute('aria-label','Helios Web menu');
+  corner.setAttribute('aria-controls','helios-links');
+  corner.setAttribute('aria-expanded','false');
+  const links = el('nav',null,'helios-links');
+  links.id = 'helios-links';
+  links.setAttribute('aria-label','Helios Web links');
+  links.popover = 'auto';
+  for (const [label, href] of [
+    ['Helios Web website','https://heliosweb.io/'],
+    ['Open the app','https://heliosweb.io/app/'],
+    ['Documentation','https://heliosweb.io/docs/'],
+  ]) {
+    const link = el('a',label);
+    link.href = href;
+    link.target = '_blank';
+    link.rel = 'noopener';
+    links.append(link);
+  }
+  corner.popoverTargetElement = links;
+  links.addEventListener('beforetoggle', event => {
+    const open = event.newState === 'open';
+    corner.setAttribute('aria-expanded',String(open));
+    if (open) {
+      const rect = corner.getBoundingClientRect();
+      links.style.right = (innerWidth - rect.right) + 'px';
+      links.style.top = (rect.bottom + 4) + 'px';
+    }
+  });
+  root.append(links);
   const mark = el('span',null,'mono-mark');
   corner.append(mark);
   actions.append(edit);

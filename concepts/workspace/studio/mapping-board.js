@@ -1,5 +1,5 @@
 // Sockets and cables are independent of their host panel and of the graph renderer.
-import { el, button } from './catalog.js';
+import { el } from './catalog.js';
 import { fieldColor } from './fields.js';
 import { createMappingCords } from './mapping-cords.js';
 
@@ -23,6 +23,7 @@ export function mappingBoard({
   selected,
   sourceFor,
   choose,
+  chooseAttribute,
   connect,
   canConnect,
   fieldKind,
@@ -47,10 +48,7 @@ export function mappingBoard({
   const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
   svg.classList.add('map-wires');
   svg.setAttribute('aria-hidden', 'true');
-  const hint = document.createElementNS(svg.namespaceURI, 'path');
-  hint.classList.add('cable-hint');
-  svg.append(hint);
-  grid.append(svg, column('Attributes', outlets), column('Visual channels', inlets));
+  grid.append(svg, column('Attributes', outlets), column('Visuals', inlets));
   const grip = el('div', null, 'map-height-grip');
   grip.tabIndex = 0;
   grip.setAttribute('role', 'separator');
@@ -75,16 +73,20 @@ export function mappingBoard({
     awaiting = null,
     hover = null,
     point = null,
+    inspectedAttribute = null,
     suppressClick = false;
   let previousPreview = null,
     height;
   const selectedSource = (id) => (outputs.has(sourceFor(id)) ? sourceFor(id) : null);
 
   function socket(label, name, source) {
-    const b = button('', () => {}, 'map-socket');
-    b.type = 'button';
+    const b = el('div', null, 'map-socket');
+    const body = el('button', null, 'socket-body');
+    const jack = el('button', null, 'socket-jack');
+    body.type = jack.type = 'button';
     b.dataset[source ? 'src' : 'dst'] = name;
-    b.setAttribute('aria-label', source ? 'Attribute ' + label : label + ' channel');
+    body.setAttribute('aria-label', source ? 'Attribute ' + label : label + ' channel');
+    jack.setAttribute('aria-label', (source ? 'Attribute port, ' : 'Visual port, ') + label);
     const plug = el('i'),
       text = el('span', label);
     const marks = {
@@ -103,15 +105,18 @@ export function mappingBoard({
     const mark = el('span', source ? fieldKind?.(name) || '' : marks[name] || '•', 'socket-type');
     mark.setAttribute('aria-hidden', 'true');
     text.className = 'socket-text';
-    b.append(...(source ? [mark, text, plug] : [plug, mark, text]));
+    body.append(mark, text);
+    jack.append(plug);
+    b.append(...(source ? [body, jack] : [jack, body]));
     if (source) {
       b.style.setProperty('--socket', fieldColor(name));
-      b.title = 'Connect ' + label;
+      body.title = label + ' attribute options';
+      jack.title = 'Connect ' + label;
       outputs.set(name, b);
       outlets.append(b);
     } else {
       b.style.setProperty('--socket', CHANNEL_COLORS[name] || '#ba9d84');
-      b.setAttribute('aria-keyshortcuts', 'Delete Backspace');
+      body.setAttribute('aria-keyshortcuts', 'Delete Backspace');
       inputs.set(name, b);
       inlets.append(b);
     }
@@ -128,23 +133,31 @@ export function mappingBoard({
     for (const [name, b] of outputs) {
       b.classList.toggle('available-port', !!channelAnchor && canConnect(channelAnchor, name));
       b.classList.toggle('incompatible-port', !!channelAnchor && !canConnect(channelAnchor, name));
-      b.setAttribute('aria-pressed', String(name === armed));
-      b.disabled = !!awaiting && !canConnect(awaiting, name);
+      b.querySelector('.socket-body').setAttribute('aria-pressed', String(name === inspectedAttribute));
+      b.querySelector('.socket-jack').setAttribute('aria-pressed', String(name === armed));
+      b.querySelector('.socket-jack').disabled = !!awaiting && !canConnect(awaiting, name);
+      b.classList.toggle('is-current', name === inspectedAttribute);
     }
     for (const [id, b] of inputs) {
       b.classList.toggle('available-port', !!sourceAnchor && canConnect(id, sourceAnchor));
       b.classList.toggle('incompatible-port', !!sourceAnchor && !canConnect(id, sourceAnchor));
-      b.setAttribute('aria-pressed', String(id === selected));
-      b.disabled = !!armed && !canConnect(id, armed);
+      b.classList.toggle('is-current', !inspectedAttribute && id === selected);
+      b.querySelector('.socket-body').setAttribute(
+        'aria-pressed',
+        String(!inspectedAttribute && id === selected),
+      );
+      const jack = b.querySelector('.socket-jack');
+      jack.setAttribute('aria-pressed', String(id === awaiting));
+      jack.disabled = !!armed && !canConnect(id, armed);
       const attr = selectedSource(id);
       b.classList.toggle('is-mapped', !!attr);
-      b.title =
+      b.querySelector('.socket-body').title = channels[id] + ' mapping options';
+      jack.title =
         channels[id] +
         (attr
           ? ' ← ' + attr + ' · Drag to rewire. Click the plug to disconnect.'
           : ' · Choose or drag to an attribute');
     }
-    grid.classList.toggle('connecting', !!(armed || awaiting || drag?.active));
   }
   function resize(value) {
     height = Math.max(72, Math.min(420, value));
@@ -186,17 +199,6 @@ export function mappingBoard({
     const pendingSource = moving?.attr || armed,
       pendingChannel = moving?.channel || awaiting;
     const targetId = target?.dataset.dst || (target?.dataset.src ? pendingChannel : null);
-    const idle = !moving && !armed && !awaiting;
-    const hinted =
-      idle &&
-      (grid.querySelector('.map-socket:focus-visible') || grid.querySelector('.map-socket:hover'));
-    const srcHint = hinted?.dataset?.src;
-    const jack = hinted && end(srcHint || hinted.dataset.dst, !!srcHint, 0);
-    if (jack && !jack.side) {
-      const dx = srcHint ? 12 : -12;
-      hint.style.setProperty('--hint-color', hinted.style.getPropertyValue('--socket'));
-      hint.setAttribute('d', 'M' + jack.x + ' ' + jack.y + 'q' + dx / 2 + ' 0 ' + dx + ' 5');
-    } else hint.removeAttribute('d');
     const specs = [];
     for (const [id] of inputs) {
       const src = selectedSource(id);
@@ -285,7 +287,7 @@ export function mappingBoard({
     selected = id;
     if (keepLoose) {
       arm(attr, null);
-      outputs.get(attr)?.focus({ preventScroll: true });
+      outputs.get(attr)?.querySelector('.socket-jack').focus({ preventScroll: true });
     }
     status.textContent = channels[id] + ' disconnected';
   }
@@ -296,7 +298,7 @@ export function mappingBoard({
     selected = id;
     refreshInputStates();
     draw();
-    inputs.get(id)?.focus({ preventScroll: true });
+    inputs.get(id)?.querySelector('.socket-body').focus({ preventScroll: true });
     status.textContent = attr + ' → ' + channels[id];
   }
   function filter() {
@@ -316,7 +318,7 @@ export function mappingBoard({
     const b = e.target.closest('.map-socket'),
       wire = e.target.closest('.cable-hit,.cable-plug');
     if (!b && !wire) return;
-    if (e.pointerType === 'touch' && b && !e.target.closest('i')) return;
+    if (e.pointerType === 'touch' && b && !e.target.closest('.socket-jack')) return;
     let attr = b?.dataset.src,
       channel = b?.dataset.dst,
       fromSource = !!attr;
@@ -404,24 +406,25 @@ export function mappingBoard({
     }
     const b = e.target.closest('.map-socket');
     if (!b) return;
-    if (b.dataset.src) {
-      if (awaiting) patch(awaiting, b.dataset.src);
-      else arm(armed === b.dataset.src ? null : b.dataset.src, null);
-    } else {
-      const id = b.dataset.dst;
-      if (armed) {
-        patch(id, armed);
-        return;
-      }
-      if (e.target.closest('i') && selectedSource(id)) {
-        unpatch(id, true);
-        return;
-      }
-      choose(id);
-      selected = id;
-      arm(null, id);
-      inputs.get(id).focus({ preventScroll: true });
+    const attr = b.dataset.src;
+    const id = b.dataset.dst;
+    if (e.target.closest('.socket-jack')) {
+      if (attr) {
+        if (awaiting) patch(awaiting, attr);
+        else arm(armed === attr ? null : attr, null);
+      } else if (armed) patch(id, armed);
+      else if (selectedSource(id)) unpatch(id, true);
+      else arm(null, awaiting === id ? null : id);
+      return;
     }
+    clearArming();
+    inspectedAttribute = attr ?? null;
+    if (attr) chooseAttribute(attr);
+    else {
+      selected = id;
+      choose(id);
+    }
+    refreshInputStates();
   }
   function keydown(e) {
     if (e.key === 'Escape') {
@@ -440,10 +443,10 @@ export function mappingBoard({
   grid.addEventListener('click', clicked, true);
   grid.addEventListener('focusin', (e) => {
     queueDraw();
-    if (!(armed || awaiting) || drag) return;
+    if (!(armed || awaiting) || drag || !e.target.matches('.socket-jack:focus-visible')) return;
     const b = e.target.closest('.map-socket');
     if (
-      b?.matches(':focus-visible') &&
+      b &&
       ((armed && b.dataset.dst && canConnect(b.dataset.dst, armed)) ||
         (awaiting && b.dataset.src && canConnect(awaiting, b.dataset.src)))
     ) {
@@ -451,7 +454,6 @@ export function mappingBoard({
       queueDraw();
     }
   });
-  grid.addEventListener('pointerover', queueDraw);
   grid.addEventListener('focusout', queueDraw);
   grid.addEventListener('pointerleave', () => {
     if (!drag) {
@@ -500,8 +502,9 @@ export function mappingBoard({
       saveView('height', height);
     }
   };
-  host.updateSelection = (id) => {
+  host.updateSelection = (id, attr = null) => {
     selected = id;
+    inspectedAttribute = attr;
     refreshInputStates();
     queueDraw();
   };

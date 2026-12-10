@@ -9,6 +9,7 @@ export async function createGraph() {
     initialNodes: nodes.length,
     initialEdges: edges.length,
   });
+  network.networkAttribute('title','Research topics',{type:'string'});
   const ids = new Map(nodes.map((n, i) => [n.id, i]));
   network.addEdges(
     Uint32Array.from(

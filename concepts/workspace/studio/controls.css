@@ -22,7 +22,7 @@ input.value-track {
   width:100%;
   min-width:0;
   max-width:100%;
-  height:24px;
+  height:30px;
   padding:0;
   margin:0;
   border:0;
@@ -38,15 +38,15 @@ input.value-track {
 .value-track::-moz-range-progress { height:3px; background:var(--slider-fill); }
 .value-track::-webkit-slider-thumb {
   appearance:none;
-  width:10px; height:10px; margin-top:-3.5px;
+  width:15px; height:15px; margin-top:-6px;
   border-radius:50%; border:1px solid #a5c8ca; background:#27484d;
 }
 .value-track::-moz-range-thumb {
-  width:9px; height:9px;
+  width:13px; height:13px;
   border-radius:50%; border:1px solid #a5c8ca; background:#27484d;
 }
 .value-track:focus-visible { outline:1px solid var(--accent); outline-offset:1px; border-radius:3px; }
-.interval-track { position:relative; height:24px; min-width:0; }
+.interval-track { position:relative; height:30px; min-width:0; }
 .interval-track::before {
   content:''; position:absolute; inset:calc(50% - 1.5px) 5px auto; height:3px;
   background:linear-gradient(to right,#445459 min(var(--start),var(--end)),#8cb8bc min(var(--start),var(--end)) max(var(--start),var(--end)),#445459 max(var(--start),var(--end)));
@@ -75,3 +75,17 @@ studio-layout-monitor { display:block; margin:6px 0 2px; }
 .simulation-controls .simulation-button { width:29px; min-height:25px; padding:2px; }
 .start-force { margin-top:4px; }
 .temperature-readout circle { fill:#efbc8b; }
+
+.toolbody .switch-input {width:35px;height:20px;border-radius:12px;}
+.toolbody .switch-input::after {width:12px;height:12px;margin:3px;}
+.toolbody .switch-input:checked::after {margin-left:18px;}
+.toolbody .switch-input:checked {background:#29565a;border-color:#78aaa9;}
+.toolbody .switch-input:checked::after {background:#bcebe5;}
+.toolbody :is(.value-control,.interval-control) input[type=number],.toolbody select {min-height:29px;}
+.toolbody :is(.value-track,.switch-input,.light-globe):focus-visible {outline:2px solid var(--cyan);outline-offset:1px;}
+@media(pointer:coarse),(max-width:800px) {
+  .toolbody .effect-power,.toolbody .light-angles input.value-track {min-height:44px;}
+  .toolbody :is(.value-control,.interval-control,.light-axes) input[type=number] {min-height:40px;}
+  .value-track::-webkit-slider-thumb {width:22px;height:22px;margin-top:-9.5px;}
+  .value-track::-moz-range-thumb {width:20px;height:20px;}
+}

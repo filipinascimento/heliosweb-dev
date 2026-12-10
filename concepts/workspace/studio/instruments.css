@@ -78,16 +78,29 @@
   #library #nav button {min-width:54px;min-height:50px;}
   .drag-hint,.dock-guide {display:none;}
 }
-.light-direction {display:flex;align-items:center;gap:8px;padding:6px 0;}
-.light-globe {--lamp-x:75%;--lamp-y:25%;--lamp-bright:1;width:48px;height:48px;flex:none;
-  border:1px solid #556576;border-radius:50%;touch-action:none;cursor:crosshair;
-  background:radial-gradient(circle at var(--lamp-x) var(--lamp-y),#f0ffff 0%,#a4d4de 9%,#527c91 32%,#273a50 62%,#0b1119 96%);
-  filter:brightness(var(--lamp-bright));box-shadow:0 2px 5px #0005;}
-.light-axes {flex:1;min-width:0;}
-.light-axes label {display:grid;grid-template-columns:1fr auto;align-items:center;line-height:1.1;color:var(--muted);font-size:10px;}
-.light-axes output {color:#dbe3ed;font-variant-numeric:tabular-nums;}
-.light-axes input {grid-column:span 2;width:100%;height:14px;margin:0;accent-color:#a1c8d9;}
-@media(pointer:coarse) { .light-axes input {height:30px;} }
+.effect-power {display:flex;align-items:center;gap:8px;min-height:34px;padding:0 3px;cursor:pointer;color:#edf5fb;}
+.effect-state {margin-left:auto;font-size:12px;color:#a5b6c5;}
+.effect-power:has(:checked) .effect-state {color:#99e3da;}
+.effect-settings[hidden],.effect-settings [hidden],.toolbody details[hidden] {display:none;}
+.light-direction {display:flex;align-items:center;gap:8px;min-width:0;padding:4px 0;}
+.toolbody .light-globe {flex:none;width:74px;height:74px;padding:0;border:0;border-radius:50%;background:none;touch-action:none;cursor:crosshair;color:#dcf3ff;}
+.light-globe svg {display:block;width:100%;height:100%;overflow:visible;}
+.globe-outline {fill:#101925;stroke:#708395;stroke-width:1.7;}
+.globe-grid {fill:none;stroke:#4b6175;stroke-width:1.35;}
+.light-ray {stroke:#a5e1ea;stroke-width:3.5;stroke-linecap:round;}
+.light-head {fill:#bcecf4;stroke:#bcecf4;stroke-width:1.4;stroke-linejoin:round;}
+.light-origin {fill:#f3f7ff;}
+.light-globe[data-back=true] .light-ray {stroke-dasharray:4 3;}
+.light-globe[data-back=true] .light-head {fill:#172534;}
+.light-direction-field {margin-block:6px;}
+.light-angles {flex:1;min-width:0;display:grid;gap:1px;}
+.light-angles label {display:grid;grid-template-columns:1fr auto;align-items:center;font-size:12px;color:var(--muted);}
+.light-angles output {font-variant-numeric:tabular-nums;color:#e4edf5;}
+.light-angles input[type=range] {grid-column:1 / -1;}
+.light-axes {min-width:0;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px;}
+.light-axes label {display:grid;grid-template-columns:9px minmax(0,1fr);gap:4px;align-items:center;font-size:11px;color:var(--muted);}
+.toolbody .light-axes input[type=number] {appearance:textfield;width:100%;min-width:0;text-align:right;font:inherit;min-height:25px;padding:2px 4px;}
+.light-axes input::-webkit-inner-spin-button {appearance:none;}
 .dock .module.lifted,.module.lifted {border-color:#9bbfc9;box-shadow:0 7px 20px #05090d99;}
 .module.lifted > .module-head {cursor:grabbing;background:#26343f;}
 /* Colour follows the action: cool light for control, amber for heat. */
@@ -95,11 +108,6 @@
 .toolbody :is(.value-control,.interval-control):focus-within input.value-track {--slider-fill:#83eee1;}
 .toolbody .temperature-readout polyline {stroke:#ffb577;filter:drop-shadow(0 0 2px #ef8b4950);}
 .toolbody .temperature-readout svg {background:repeating-linear-gradient(to right,transparent 0 19px,#7699ab16 19px 20px);}
-.light-axes input {appearance:none;background:transparent;cursor:ew-resize;}
-.light-axes input::-webkit-slider-runnable-track {height:2px;background:#536d83;}
-.light-axes input::-moz-range-track {height:2px;background:#536d83;}
-.light-axes input::-webkit-slider-thumb {appearance:none;width:9px;height:9px;margin-top:-3.5px;border-radius:50%;background:#b9edff;border:1px solid #587c92;}
-.light-axes input::-moz-range-thumb {width:8px;height:8px;border-radius:50%;background:#b9edff;border:1px solid #587c92;}
 @media(pointer:coarse),(max-width:800px) {
   #studio .toolbody :is(.simulation-button,.choice-strip button),.workspace-list .workspace-menu {min-width:44px;min-height:44px;}
   #studio .toolbody .value-control input[type=range], #studio .toolbody .interval-track {min-height:44px;}

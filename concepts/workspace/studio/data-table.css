@@ -1,0 +1,61 @@
+.sheet-viewport {
+  position: relative;
+  height: min(var(--sheet-height, 0px), 50dvh, 430px);
+  max-width: 100%;
+  min-width: 0;
+  overscroll-behavior: contain;
+  overflow-anchor: none;
+}
+.sheet-scroll-track {
+  position: relative;
+  min-width: 100%;
+}
+.sheet-grid {
+  position: absolute;
+  left: 0;
+  table-layout: fixed;
+  border-spacing: 0;
+  border-collapse: separate;
+}
+.sheet-grid .sheet-id-column {
+  width: 52px;
+}
+.sheet-grid th,
+.sheet-grid td {
+  box-sizing: border-box;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.sheet-grid th {
+  height: 31px;
+  z-index: 1;
+}
+.sheet-grid td {
+  height: 28px;
+  padding-block: 0;
+}
+.sheet-grid .sheet-record-id {
+  color: inherit;
+  font: inherit;
+  background: none;
+  border: 0;
+}
+.sheet-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  font-variant-numeric: tabular-nums;
+}
+#bottom .sheet-viewport {
+  height: min(var(--sheet-height), 23dvh);
+}
+@media (max-width: 800px) {
+  .sheet-viewport {
+    height: min(var(--sheet-height), 23dvh);
+  }
+  body[data-sheet='tall'] .sheet-viewport {
+    height: min(var(--sheet-height), 48dvh);
+  }
+}

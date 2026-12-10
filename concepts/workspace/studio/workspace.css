@@ -26,3 +26,50 @@
 #document.workspace-switch > svg.work-glyph{display:block;width:24px;height:22px;max-width:none;fill:none;stroke:none}
 .workspace-menu {width:44px;min-height:44px}
 @media(max-width:800px){.workspace-menu{min-width:44px}}
+
+/* Keep the document shelf in the navigation and the full graph surface available. */
+#library #document {display:flex;position:static;align-items:center;min-height:38px;gap:6px;border:1px solid var(--chrome-line,var(--rule));background:transparent;border-radius:5px;}
+#library #document .work-glyph {width:24px;height:23px}
+body:not(.nav-expanded) #document b {display:none}
+#document[aria-expanded=true] .switch-arrow {transform:rotate(180deg)}
+#workspace-drawer,.helios-links {box-sizing:border-box;margin:0;position:fixed;inset:auto;background:var(--surface,#19222d);color:inherit;border:1px solid #4c5e6a;border-radius:7px;box-shadow:0 8px 24px #0006}
+#workspace-drawer {width:min(300px,calc(100vw - 12px));max-height:75dvh;padding:0 10px 8px;overflow:auto}
+#workspace-drawer header {display:flex;align-items:center;justify-content:space-between;gap:8px}
+#workspace-drawer h2 {font:600 15px system-ui;margin:10px 0}
+#close-workspaces {width:36px;height:36px;font-size:19px}
+#workspace-drawer .workspace-open {min-height:44px}
+.helios-links {padding:4px;min-width:165px;pointer-events:auto}
+.helios-links a {display:flex;align-items:center;min-height:34px;padding:4px 9px;color:inherit;text-decoration:none;border-radius:4px}
+.helios-links a:is(:hover,:focus-visible) {background:#253442}
+.workspace-name {display:grid;gap:5px;font-weight:550;margin-bottom:9px}
+.workspace-name input {font-weight:400;min-height:34px;width:100%}
+.workspace-measures {display:grid;grid-template-columns:1fr 1fr;gap:6px 13px;margin:10px 0 12px;padding-block:8px;border-block:1px solid var(--rule)}
+.workspace-measures dt {color:var(--muted);font-size:12px}
+.workspace-measures dd {margin:0;font-variant-numeric:tabular-nums;font-weight:600}
+.workspace-recovery {display:flex;align-items:center;gap:6px;min-height:34px;margin-bottom:5px}
+#save[data-state=dirty] svg {color:#f3c48d}
+#save[data-state=saved] svg {color:#8bd8bf}
+#save[data-state=error] svg {color:#ef9e9e}
+.tabs .illustrated-tab {display:inline-flex;align-items:center;justify-content:center;gap:4px}
+.tabs .illustrated-tab svg {width:15px;height:15px;flex:none}
+.module[data-key=style] .tabs {overflow-x:auto}
+@media(min-width:801px) {
+  #left {margin-top:8px;max-height:calc(100% - var(--bottom-space,0px) - 16px)}
+}
+@media(max-width:800px) {
+  #studio #library #document {flex:none;display:flex;flex-direction:column;justify-content:center;width:50px;min-height:48px;padding:3px 1px;gap:0;border:0;border-right:1px solid var(--rule);border-radius:0}
+  #studio #library #document b {display:none}
+  #studio #library #document .switch-arrow {font-size:0}
+  #studio #library #document .switch-arrow::before {content:'Library';font-size:11px}
+  #studio #library #document[aria-expanded=true] .switch-arrow {transform:none}
+  .workspace-name input,.workspace-recovery,.helios-links a,#close-workspaces {min-height:44px}
+  #studio #library #save {display:flex;align-items:center;justify-content:center;flex-direction:column;gap:2px;min-width:48px;min-height:48px;padding:3px;margin:0;border:0;border-left:1px solid var(--rule);border-radius:0}
+}
+.tabs {overflow-x:auto;scrollbar-width:thin}
+.module .tabs .illustrated-tab {white-space:nowrap;flex-shrink:0}
+.module-content {min-width:0}
+#library #document {flex-wrap:wrap}
+body:not(.nav-expanded) #library #document {position:relative;gap:0;padding:3px 0;flex-direction:column}
+body:not(.nav-expanded) #library #document .switch-arrow {font-size:0}
+body:not(.nav-expanded) #library #document .switch-arrow::before {content:'Library';font-size:11px}
+body:not(.nav-expanded) #document[aria-expanded=true] .switch-arrow {transform:none}

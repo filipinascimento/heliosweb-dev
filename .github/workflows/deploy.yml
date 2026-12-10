@@ -89,6 +89,9 @@ jobs:
           node tests/mapping-cables.mjs ./helios-web
           node tests/analysis.mjs ./helios-web ./helios-network-v2/dist
           node tests/studio-extension-guide.mjs http://127.0.0.1:8719 ./helios-web
+          node tests/mapping-layers.mjs http://127.0.0.1:8719 ./helios-web
+          node tests/data-table.mjs http://127.0.0.1:8719 ./helios-web
+          node tests/workspace-navigation.mjs http://127.0.0.1:8719 ./helios-web
           node tests/studio-panel.mjs http://127.0.0.1:8719 ./helios-web
           node smoke.mjs http://127.0.0.1:8719 ./helios-web
 

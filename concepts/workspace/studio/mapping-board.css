@@ -32,15 +32,6 @@ studio-map-board {
 .mapping-board .is-mapped i {
   background: var(--socket);
 }
-.mapping-board .map-socket i::after {
-  content: '';
-  position: absolute;
-  inset: -7px;
-  border-radius: 50%;
-}
-.mapping-board .map-socket:disabled {
-  opacity: 0.38;
-}
 .mapping-board .map-socket[hidden] {
   display: none;
 }
@@ -115,9 +106,7 @@ studio-map-board {
   .mapping-board .map-socket {
     min-height: 44px;
   }
-  .mapping-board .map-socket i::after {
-    inset: -17.5px;
-  }
+
   .mapping-board .map-height-grip {
     height: 18px;
   }
@@ -137,11 +126,6 @@ studio-map-board {
   font-size: 12px;
 }
 
-.mapping-board .map-wires .cable-hint {
-  stroke: var(--hint-color);
-  stroke-width: 2px;
-  pointer-events: none;
-}
 .mapping-board .map-socket.available-port {
   border-color: color-mix(in srgb, var(--socket) 62%, var(--rule));
 }
@@ -234,5 +218,61 @@ studio-map-board {
   .studio-palette .palette-item,
   .studio-palette .palette-trigger {
     min-height: 44px;
+  }
+}
+
+.mapping-board .map-socket {
+  gap: 0;
+  padding: 0;
+  align-items: stretch;
+}
+.mapping-board .map-socket button {
+  padding: 0;
+  margin: 0;
+  background: none;
+  border: 0;
+  min-width: 0;
+  font: inherit;
+  color: inherit;
+  border-radius: 3px;
+}
+.mapping-board .map-socket .socket-body {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  flex: 1 1 auto;
+  text-align: left;
+  padding-inline: 4px 0;
+  cursor: pointer;
+}
+.mapping-board .socket-body:hover {
+  background: #ffffff0a;
+}
+.mapping-board .map-socket .socket-jack {
+  display: grid;
+  flex: 0 0 18px;
+  place-items: center;
+  padding: 0;
+  cursor: grab;
+  touch-action: none;
+}
+.mapping-board .map-socket.is-current {
+  border-color: #79a9b6;
+  color: #e8faff;
+  background: #23303c;
+}
+.mapping-board .map-socket button:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+.mapping-board .map-socket .socket-jack:disabled {
+  cursor: default;
+}
+.mapping-board .socket-jack[aria-pressed='true'] i {
+  box-shadow: 0 0 0 2px var(--accent);
+}
+@media (pointer: coarse) {
+  .mapping-board .map-socket .socket-jack {
+    flex-basis: 44px;
   }
 }

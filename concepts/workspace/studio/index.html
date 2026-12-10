@@ -11,6 +11,7 @@
     <link rel="stylesheet" href="./mapping-board.css" />
     <link rel="stylesheet" href="./workspace.css" />
     <link rel="stylesheet" href="./analysis.css" />
+    <link rel="stylesheet" href="./data-table.css" />
   </head>
   <body>
     <main id="studio">
@@ -25,6 +26,13 @@
             ‹
           </button>
         </div>
+        <button id="document" class="workspace-switch" aria-expanded="false" aria-controls="workspace-drawer" aria-label="Choose workspace">
+          <span class="doc-glyph"></span><b id="docname">Research topics</b><span class="switch-arrow" aria-hidden="true">⌄</span>
+        </button>
+        <section id="workspace-drawer" popover="auto" aria-labelledby="workspaces-heading">
+          <header><h2 id="workspaces-heading">Workspaces</h2><button type="button" aria-label="Close workspaces" id="close-workspaces">×</button></header>
+          <div id="workspace-list"></div>
+        </section>
         <nav id="nav" aria-label="Workspace tools"></nav>
         <button id="arrangements" class="rail-layout" aria-label="Arrange workspace" title="Arrange workspace">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4h18v16H3zM9 4v16m5-7h7"/></svg><span>Arrange</span>
@@ -34,14 +42,11 @@
           <div id="counts"></div>
           <div id="selection-count"></div>
         </div>
-        <button id="save" class="save" aria-label="Save workspace" title="Save workspace (⌘/Ctrl S)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 3h12l3 3v15H4V3z M8 3v6h8V3 M8 20v-7h8v7"/></svg><span>Save</span></button>
+        <button id="save" class="save" aria-label="Save workspace" title="Save workspace (⌘/Ctrl S)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 3h12l3 3v15H4V3z M8 3v6h8V3 M8 20v-7h8v7"/></svg><span id="save-label">Save</span></button>
       </aside>
       <div id="left" class="dock" aria-label="Left dock"></div>
       <section id="canvas-area" aria-label="Network canvas">
         <div id="graph"></div>
-        <button id="document" class="workspace-switch" title="Switch workspace" aria-haspopup="dialog">
-          <span class="doc-glyph"></span><b id="docname">Research topics</b><span aria-hidden="true">⌄</span>
-        </button>
         <output id="notice" role="status">Opening workspace…</output>
         <button
           id="reopen"

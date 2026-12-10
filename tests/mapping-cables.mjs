@@ -19,7 +19,7 @@ try {
     <link rel="stylesheet" href="studio.css">
     <link rel="stylesheet" href="mapping-board.css">
     <style>main { position: absolute; left: 80px; top: 60px; width: 360px; }</style>
-    <main></main>
+    <main></main><output></output>
     <script type="module">
       import { mappingBoard } from './mapping-board.js';
       window.map = { color: 'Group', size: 'Score' };
@@ -29,7 +29,14 @@ try {
         channels: { color: 'Color', size: 'Size', shape: 'Shape', outline: 'Outline width' },
         selected: 'color',
         sourceFor: id => map[id],
-        choose: id => board.updateSelection(id),
+        choose(id) {
+          document.querySelector('output').textContent = id + ' options';
+          board.updateSelection(id);
+        },
+        chooseAttribute(name) {
+          document.querySelector('output').textContent = name + ' options';
+          board.updateSelection(null,name);
+        },
         canConnect: (id, field) => id !== 'size' || field !== 'Group',
         connect(id, field, original) {
           if (original && original !== id) delete map[original];
@@ -66,15 +73,28 @@ try {
   const strand = page.locator('g[data-channel=color] .cable-strand');
   const cord = await strand.getAttribute('d');
   assert.ok(cord.includes('Q'));
-  await src('Score').hover();
-  await page.waitForFunction(() => document.querySelector('.cable-hint')?.hasAttribute('d'));
-  await src('Group').click();
-  assert.equal(await dst('size').isDisabled(), true);
+  await page.getByRole('heading', { name: 'Visuals', exact: true }).waitFor();
+  await src('Group').locator('.socket-body').click();
+  assert.equal(await page.locator('output').textContent(), 'Group options');
+  await dst('size').locator('.socket-body').hover();
+  assert.equal(
+    await page
+      .locator('.available-port,.incompatible-port,.cable-target,g[data-loose=true],.cable-hint')
+      .count(),
+    0,
+  );
+  assert.equal(await dst('size').evaluate((el) => getComputedStyle(el).borderStyle), 'solid');
+  await dst('size').locator('.socket-body').click();
+  assert.equal(await page.locator('output').textContent(), 'size options');
+  assert.equal(await state('size'), 'Score');
+  await src('Group').locator('.socket-jack').click();
+  assert.equal(await dst('size').locator('.socket-jack').isDisabled(), true);
+  assert.equal(await dst('size').locator('.socket-body').isEnabled(), true);
   assert.match(await dst('color').getAttribute('class'), /available-port/);
   await page.keyboard.press('Escape');
-  await src('Score').click();
-  assert.equal(await src('Score').getAttribute('aria-pressed'), 'true');
-  await dst('shape').click();
+  await src('Score').locator('.socket-jack').click();
+  assert.equal(await src('Score').locator('.socket-jack').getAttribute('aria-pressed'), 'true');
+  await dst('shape').locator('.socket-jack').click();
   assert.equal(await state('shape'), 'Score');
   await drag(await pt(dst('shape').locator('i')), await pt(dst('outline')));
   assert.equal(await state('outline'), 'Score');
@@ -89,16 +109,16 @@ try {
   assert.equal(await state('outline'), 'Group');
   await dst('outline').locator('i').click();
   assert.equal(await state('outline'), null);
-  assert.equal(await src('Group').getAttribute('aria-pressed'), 'true');
+  assert.equal(await src('Group').locator('.socket-jack').getAttribute('aria-pressed'), 'true');
   await page.keyboard.press('Escape');
   await drag(await pt(dst('color').locator('i')), { x: 550, y: 525 });
   assert.equal(await state('color'), null);
-  await dst('color').focus();
+  await dst('color').locator('.socket-jack').focus();
   await page.keyboard.press('Enter');
-  await src('Score').focus();
+  await src('Score').locator('.socket-jack').focus();
   await page.keyboard.press('Enter');
   assert.equal(await state('color'), 'Score');
-  await dst('color').focus();
+  await dst('color').locator('.socket-body').focus();
   await page.keyboard.press('Delete');
   assert.equal(await state('color'), null);
   await page.keyboard.press('Escape');
@@ -127,8 +147,10 @@ try {
   assert.equal(await page.getByRole('separator').getAttribute('aria-valuenow'), '72');
   await page.locator('.map-field-list').evaluate((el) => (el.scrollTop = 0));
   await page.locator('.map-channel-list').evaluate((el) => (el.scrollTop = 0));
-  await src('Score').tap();
-  await dst('color').tap();
+  await src('Score').locator('.socket-body').tap();
+  assert.equal(await page.locator('output').textContent(), 'Score options');
+  await src('Score').locator('.socket-jack').tap();
+  await dst('color').locator('.socket-jack').tap();
   assert.equal(await state('color'), 'Score');
   if (engine === 'chromium') {
     const session = await context.newCDPSession(page);

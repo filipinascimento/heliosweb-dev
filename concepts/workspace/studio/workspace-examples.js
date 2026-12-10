@@ -39,6 +39,7 @@ export async function loadExample(example) {
   const club = example.icon === 'club',
     field = club ? 'Club' : 'Community';
   try {
+    network.networkAttribute('title',example.name,{type:'string'});
     network.addEdges(edges);
     network.nodeAttribute(
       'Name',

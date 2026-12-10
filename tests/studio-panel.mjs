@@ -138,7 +138,7 @@ try {
   });
   await page.reload();
   await ready();
-  assert.equal(await nav.getByRole('button').first().getAttribute('aria-label'), 'Home');
+  assert.equal(await nav.getByRole('button').first().getAttribute('aria-label'), 'Workspace');
   await page.locator('#left [data-key="panel-insights"]').waitFor();
   assert.equal(
     await panel.getByRole('tab', { name: 'Parameters' }).getAttribute('aria-selected'),
@@ -177,7 +177,7 @@ try {
   await page.evaluate((url) => import(url).then(() => undefined), extensionURL);
   await page.locator('#left [data-key="panel-insights"]').waitFor();
   await page.locator('#right [data-key="panel-readout"]').waitFor();
-  assert.equal(await nav.getByRole('button').first().getAttribute('aria-label'), 'Home');
+  assert.equal(await nav.getByRole('button').first().getAttribute('aria-label'), 'Workspace');
   assert.equal(await keep.getAttribute('aria-pressed'), 'true');
   assert.equal(
     await panel.getByRole('tab', { name: 'Parameters' }).getAttribute('aria-selected'),

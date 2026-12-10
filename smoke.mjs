@@ -57,7 +57,7 @@ try {
   const tab = (key,name) => panel(key).getByRole('tab',{name,exact:true}).click();
   async function checkCanvasTools() {
     const toolbar = page.getByRole('toolbar', {name:'Canvas tools'});
-    const corner = toolbar.getByRole('link', {name:'Helios Web'});
+    const corner = toolbar.getByRole('button', {name:'Helios Web menu'});
     await corner.waitFor();
     const [logo, fit, zoomOut, pointer, canvas] = await Promise.all([
       corner.boundingBox(),
@@ -80,12 +80,13 @@ try {
     assert.ok(Math.abs((fit.x + fit.width / 2) - (logo.x + logo.width / 2)) < 1);
   }
   await checkCanvasTools();
-  await panel('workspace').getByRole('button',{name:'Open Research topics',exact:true}).waitFor();
+  await page.locator('#document').click();
+  await page.locator('#workspace-drawer').getByRole('button',{name:'Open Research topics',exact:true}).waitFor();
   assert.equal(await page.locator('helios-panel').count(),0);
-  await panel('workspace').getByRole('button',{name:'Open Karate club',exact:true}).click();
+  await page.locator('#workspace-drawer').getByRole('button',{name:'Open Karate club',exact:true}).click();
   await page.waitForFunction(()=>document.querySelector('#docname').textContent==='Karate club');
   await page.locator('#document').click();
-  await page.getByRole('dialog').getByRole('button',{name:'Open Research topics',exact:true}).click();
+  await page.locator('#workspace-drawer').getByRole('button',{name:'Open Research topics',exact:true}).click();
   await page.waitForFunction(()=>document.querySelector('#docname').textContent==='Research topics');
   await tool('Layout & camera');
   const layout = panel('motion');
@@ -102,13 +103,24 @@ try {
   assert.ok(await swatch.locator('.palette-chip').evaluate(node=>getComputedStyle(node).backgroundImage.includes('gradient')));
   await mapping.getByRole('combobox',{name:'Find a palette'}).press('Escape');
   await mapping.getByRole('button',{name:'Attribute Degree',exact:true}).click();
+  await mapping.getByRole('heading',{name:'Degree attribute',exact:true}).waitFor();
+  await mapping.getByRole('heading',{name:'Visuals',exact:true}).waitFor();
   await mapping.getByRole('button',{name:'Size channel',exact:true}).click();
+  await mapping.getByRole('heading',{name:'Size mapping',exact:true}).waitFor();
+  await mapping.getByRole('button',{name:'Attribute port, Degree',exact:true}).click();
+  await mapping.getByRole('button',{name:'Visual port, Size',exact:true}).click();
   assert.equal(await mapping.getByLabel('Source attribute',{exact:true}).inputValue(),'Degree');
   await page.waitForFunction(()=>document.querySelector('studio-map-board .map-wires path'));
   await tab('style','Edges');
   await mapping.getByRole('button',{name:'Decoration channel'}).click();
   await tool('Network data'); await tab('data','Nodes');
-  const rows = panel('data').locator('tbody tr');
+  const sheet = panel('data').getByRole('region',{name:'Scrollable node rows'});
+  const rows = sheet.locator('tbody tr[data-id]');
+  await sheet.evaluate(el => { el.scrollTop = el.scrollHeight; });
+  await page.waitForFunction(() => /–119 of 119$/.test(document.querySelector('.sheet-footer small')?.textContent));
+  assert.ok(await rows.count() < 40);
+  await sheet.evaluate(el => { el.scrollTop = 0; });
+  await page.waitForFunction(() => /^1–/.test(document.querySelector('.sheet-footer small')?.textContent));
   await rows.nth(0).click();
   await rows.nth(1).click({modifiers:['Shift']});
   assert.equal(await panel('data').locator('tbody tr.selected').count(),2);
@@ -118,28 +130,46 @@ try {
   await panel('data').getByRole('button',{name:'Map to node color'}).click();
   assert.equal(await mapping.getByLabel('Source attribute',{exact:true}).inputValue(),'Degree');
   await page.locator('#document').click();
-  await page.getByRole('dialog').getByRole('button',{name:'Manage Research topics',exact:true}).click();
+  await page.locator('#workspace-drawer').getByRole('button',{name:'Manage Research topics',exact:true}).click();
   await page.getByRole('dialog').getByRole('button',{name:'Duplicate',exact:true}).click();
   await page.waitForFunction(()=>document.querySelector('#docname').textContent==='Research topics copy');
-  await tool('Home');
-  await panel('workspace').getByRole('button',{name:'Arrange Home',exact:true}).click();
+  await tool('Workspace');
+  await panel('workspace').getByRole('button',{name:'Arrange Workspace',exact:true}).click();
   await page.getByRole('button',{name:'Attach left'}).click();
   const anchor = await panel('workspace').boundingBox();
-  for (const name of ['Import','History','Workspaces']) {
+  for (const name of ['Import','History','Overview']) {
     await tab('workspace',name);
     const box = await panel('workspace').boundingBox();
     assert.deepEqual([box.x,box.y,box.width],[anchor.x,anchor.y,anchor.width]);
   }
-  await panel('workspace').getByRole('button',{name:'Close Home'}).click();
+  await panel('workspace').getByRole('button',{name:'Close Workspace'}).click();
   await tool('Scene & effects');
   const scene = panel('scene');
-  assert.ok(await scene.getByText('Light direction',{exact:true}).first().isVisible());
-  assert.ok(await scene.getByText('Radius',{exact:true}).first().isVisible());
+  const shading = scene.getByRole('switch',{name:'Enable shading'});
+  const shadows = scene.getByRole('switch',{name:'Enable ambient occlusion'});
+  assert.ok(!await shading.isChecked() && !await shadows.isChecked());
+  assert.ok(!await scene.getByRole('button',{name:'Aim light direction'}).isVisible());
+  assert.ok(!await scene.getByRole('slider',{name:'Radius slider'}).isVisible());
   assert.ok(await scene.evaluate(el => {
     const b = el.getBoundingClientRect();
     return !!document.elementFromPoint(b.x+b.width/2,b.bottom+15)?.closest('#graph');
   }));
-  const control = await scene.locator('[data-section=shading] input').first().elementHandle();
+  await shading.check();
+  const globe = scene.getByRole('button',{name:'Aim light direction'});
+  const azimuth = scene.getByRole('slider',{name:'Light azimuth'});
+  const startingAngle = await azimuth.inputValue();
+  await globe.press('ArrowRight');
+  assert.notEqual(await azimuth.inputValue(), startingAngle);
+  await globe.press('Space');
+  assert.equal(await globe.getAttribute('data-back'), 'true');
+  await shadows.check();
+  assert.ok(await scene.getByRole('slider',{name:'Radius slider'}).isVisible());
+  const sampling = scene.locator('[data-section=occlusion]');
+  await sampling.getByText('Sampling & targets',{exact:true}).click();
+  await sampling.getByRole('combobox',{name:'Mode'}).selectOption('Smooth SSAO');
+  assert.ok(!await sampling.getByRole('slider',{name:'Intensity scale slider'}).isVisible());
+  await shadows.uncheck();
+  const control = await shading.elementHandle();
   await scene.getByRole('button',{name:'Open Shading as a separate panel'}).click();
   assert.ok(await control.evaluate(el=>!!el.closest('[data-key=shading]')));
   await panel('shading').getByRole('button',{name:'Close Shading'}).click();
@@ -185,10 +215,10 @@ try {
   assert.ok(await page.locator('#left [data-key=style]').isVisible());
   assert.ok(await page.locator('#right [data-key=output]').isVisible());
   await page.setViewportSize({width:390,height:844});
-  await tool('Home'); await tab('workspace','Workspaces');
-  const sheet = await panel('workspace').boundingBox();
+  await tool('Workspace'); await tab('workspace','Overview');
+  const mobileSheet = await panel('workspace').boundingBox();
   const canvas = await page.locator('#canvas-area').boundingBox();
-  assert.ok(canvas.y + canvas.height <= sheet.y + 1);
+  assert.ok(canvas.y + canvas.height <= mobileSheet.y + 1);
   await panel('workspace').getByRole('button',{name:/Change sheet height/}).click();
   assert.equal(await page.locator('body').getAttribute('data-sheet'),'tall');
   assert.equal(await page.locator('.module:visible').count(),1);
