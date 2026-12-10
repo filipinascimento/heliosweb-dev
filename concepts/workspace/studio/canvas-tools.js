@@ -24,7 +24,18 @@ export function mountCanvasTools(h, show) {
   root.setAttribute('role','toolbar');
   root.setAttribute('aria-label','Canvas tools');
   const edit = el('div',null,'canvas-tool-row'), camera = el('div',null,'canvas-tool-column');
-  root.append(edit,camera);
+  const actions = el('div',null,'canvas-tool-actions');
+  const corner = el('a',null,'canvas-tool-corner');
+  corner.href = 'https://heliosweb.io/';
+  corner.target = '_blank';
+  corner.rel = 'noopener';
+  corner.title = 'Helios Web';
+  const mark = el('img');
+  mark.src = '/docs/assets/helios-mark.svg';
+  mark.alt = 'Helios Web';
+  corner.append(mark);
+  actions.append(edit);
+  root.append(actions,corner,camera);
   document.querySelector('#canvas-area').append(root);
   const add = (line, name, fn) => {
     const b = button('',fn,'canvas-tool');
@@ -74,7 +85,7 @@ export function mountCanvasTools(h, show) {
   sync();
   const inspect = button('',() => show('explore','inspect'),'selection-chip');
   inspect.hidden = true;
-  root.prepend(inspect);
+  actions.append(inspect);
   return enabled => {
     const state = h.behavior.selection.state;
     const count = state.selectedNodes.size + state.selectedEdges.size;

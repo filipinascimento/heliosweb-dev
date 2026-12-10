@@ -55,6 +55,26 @@ try {
   const tool = name => nav.getByRole('button', { name, exact:true }).click();
   const panel = key => page.locator('.module[data-key='+key+']');
   const tab = (key,name) => panel(key).getByRole('tab',{name,exact:true}).click();
+  async function checkCanvasTools() {
+    const toolbar = page.getByRole('toolbar', {name:'Canvas tools'});
+    const corner = toolbar.getByRole('link', {name:'Helios Web'});
+    await corner.waitFor();
+    const [logo, fit, zoomOut, pointer, canvas] = await Promise.all([
+      corner.boundingBox(),
+      toolbar.getByRole('button', {name:'Fit network'}).boundingBox(),
+      toolbar.getByRole('button', {name:'Zoom out'}).boundingBox(),
+      toolbar.getByRole('button', {name:'Pointer',exact:true}).boundingBox(),
+      page.locator('#canvas-area').boundingBox(),
+    ]);
+    const right = await page.locator('#right').boundingBox();
+    const edge = page.viewportSize().width > 800 && right ? right.x : canvas.x + canvas.width;
+    assert.ok(Math.abs(edge - logo.x - logo.width - 8) < 1, 'Toolbar follows the visible right edge');
+    assert.ok(Math.abs(logo.y - canvas.y - 8) < 1);
+    assert.ok(pointer.x + pointer.width <= logo.x);
+    assert.ok(fit.y >= logo.y + logo.height && zoomOut.y > fit.y);
+    assert.ok(Math.abs((fit.x + fit.width / 2) - (logo.x + logo.width / 2)) < 1);
+  }
+  await checkCanvasTools();
   assert.equal(await page.locator('.doc-title').textContent(),'Research topics');
   assert.equal(await page.locator('helios-panel').count(),0);
   await tool('Mapping & style');
@@ -124,6 +144,7 @@ try {
   assert.equal(await page.locator('body').getAttribute('data-sheet'),'tall');
   assert.equal(await page.locator('.module:visible').count(),1);
   assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth),390);
+  await checkCanvasTools();
   assert.deepEqual(errors, []);
   console.log(JSON.stringify({ renderer: status.renderer, nodes: status.nodeCount, edges: status.edgeCount }));
 } finally {

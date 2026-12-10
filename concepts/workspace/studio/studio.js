@@ -942,11 +942,15 @@ async function start() {
     const bottom = extent('bottom', 'height');
     $('studio').style.setProperty('--bottom-space', bottom + 'px');
     const right = extent('right','width');
-    $('canvas-area').style.setProperty('--tool-right',right + 'px');
-    h.overlayInsets({ top:40, left:extent('left','width'), right, bottom:bottom + 44 });
+    const left = extent('left','width');
+    const canvas = $('canvas-area');
+    canvas.style.setProperty('--tool-left', left + 'px');
+    canvas.style.setProperty('--tool-right', right + 'px');
+    canvas.style.setProperty('--switch-width', $('document').offsetWidth + 'px');
+    h.overlayInsets({ top:40, left, right:right + canvas.querySelector('.canvas-tool-corner').offsetWidth + gap, bottom });
   };
   const dockObserver = new ResizeObserver(updateInsets);
-  for (const id of ['left', 'right', 'bottom']) dockObserver.observe($(id));
+  for (const id of ['left', 'right', 'bottom', 'document']) dockObserver.observe($(id));
   desktop.addEventListener('change', updateInsets);
   let group = '';
   for (const [key, meta] of Object.entries(catalog)) {
