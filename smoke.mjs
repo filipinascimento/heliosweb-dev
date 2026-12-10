@@ -33,6 +33,17 @@ try {
   assert.equal(await page.locator('#selection').textContent(), '1 node selected');
   await page.locator('#rows').click();
   assert.equal(await page.locator('tbody tr').count(), 1);
+  const studies = new URL('/concepts/workspace/panels/?renderer=webgl', origin);
+  await page.goto(studies.href + '#shelf');
+  await page.getByLabel('Color nodes by').selectOption({ label: 'Degree' });
+  await page.getByLabel('Color nodes by').selectOption({ label: 'Field' });
+  await page.goto(studies.href + '#ledger');
+  await page.getByRole('searchbox', { name: 'Search sheet rows' }).fill('Protein folding');
+  await page.getByRole('button', { name: 'Protein folding' }).click();
+  assert.equal(await page.locator('.sheet tr.chosen').count(), 1);
+  await page.goto(studies.href + '#embed');
+  await page.waitForSelector('body[data-arrangement="embed"] helios-panel:visible');
+  assert.equal(await page.locator('helios-panel').count(), 1);
   assert.deepEqual(errors, []);
   console.log(JSON.stringify({ renderer: status.renderer, nodes: status.nodeCount, edges: status.edgeCount }));
 } finally {

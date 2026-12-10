@@ -1,0 +1,368 @@
+:root {
+  color-scheme: dark;
+  font:
+    14px/1.4 system-ui,
+    sans-serif;
+  background: #101319;
+  color: #e4ebf1;
+  --accent: #85d2e7;
+}
+* {
+  box-sizing: border-box;
+}
+body {
+  margin: 0;
+}
+#graph {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+}
+button,
+input,
+select {
+  font: inherit;
+  color: inherit;
+}
+button {
+  cursor: pointer;
+}
+#pod {
+  position: fixed;
+  bottom: max(14px, env(safe-area-inset-bottom));
+  left: var(--pod-x, 50%);
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  z-index: 8000;
+  background: #17242cf5;
+  border: 1px solid #49626c;
+  border-radius: 24px;
+  padding: 3px;
+  box-shadow: 0 4px 18px #0006;
+}
+#pod button {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  background: none;
+  border: 0;
+  border-radius: 19px;
+  padding: 5px 11px;
+  font-size: 13px;
+  white-space: nowrap;
+}
+#pod button:hover,
+#pod button:focus-visible {
+  background: #30444e;
+}
+#pod img {
+  width: 21px;
+  height: 21px;
+}
+#pod small {
+  color: var(--accent);
+}
+#pod #panels {
+  border-left: 1px solid #49626c;
+  border-radius: 0 18px 18px 0;
+}
+#menu {
+  position: fixed;
+  margin: auto auto 65px auto;
+  width: min(345px, 94vw);
+  max-height: min(70dvh, 580px);
+  border: 1px solid #49616a;
+  border-radius: 14px;
+  background: #162027;
+  color: #e4ebf1;
+  padding: 12px;
+  box-shadow: 0 12px 64px #0009;
+}
+#menu::backdrop {
+  background: #05090c45;
+}
+#menu header,
+.sheet-tools,
+.strip,
+.summary-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+#menu header {
+  justify-content: space-between;
+  padding: 2px 3px 9px;
+  font-size: 15px;
+}
+#dismiss,
+.place {
+  background: transparent;
+  border: 0;
+  color: #a3c2ce;
+}
+#dismiss {
+  font-size: 22px;
+}
+#choices {
+  display: grid;
+  gap: 4px;
+}
+#choices button,
+.study-button {
+  border: 1px solid #3a515b;
+  border-radius: 7px;
+  background: #21313b;
+  text-align: left;
+  padding: 6px 10px;
+}
+#choices button:hover,
+.study-button:hover {
+  background: #314a56;
+}
+#choices a {
+  color: var(--accent);
+  padding: 4px;
+}
+#choices button span {
+  float: right;
+  color: var(--accent);
+}
+#choices input,
+.sheet-tools input {
+  min-width: 0;
+  background: #0d171d;
+  color: inherit;
+  border: 1px solid #435761;
+  border-radius: 7px;
+  padding: 6px 9px;
+}
+#choices h3 {
+  font-size: 11px;
+  font-weight: 600;
+  color: #a2bbc5;
+  margin: 6px 2px 1px;
+}
+.place {
+  padding: 1px 5px;
+  line-height: 1;
+  font-size: 15px;
+}
+.place:hover {
+  color: white;
+}
+.study {
+  color: #dfe9ef;
+  font:
+    13px/1.4 system-ui,
+    sans-serif;
+}
+.study small {
+  color: #a3b7c1;
+}
+.strip {
+  margin: 0 0 9px;
+  justify-content: space-between;
+}
+.strip b {
+  font-size: 15px;
+}
+.summary-row {
+  justify-content: space-between;
+  border-top: 1px solid #ffffff15;
+  padding: 7px 0;
+}
+.summary-row span {
+  color: #b5c5cd;
+}
+.chips {
+  display: flex;
+  gap: 4px;
+}
+.chips i,
+.dot {
+  display: inline-block;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: var(--dot);
+}
+.study-button {
+  color: #daedf7;
+  font: inherit;
+}
+.study-button:focus-visible,
+button:focus-visible {
+  outline: 2px solid #8ddcf0;
+  outline-offset: 1px;
+}
+.study-button.full {
+  width: 100%;
+  margin-top: 7px;
+  text-align: center;
+}
+.wire {
+  width: 100%;
+  height: auto;
+  display: block;
+}
+.wire text {
+  font: 12px system-ui;
+  fill: #e0eaf0;
+}
+.wire path {
+  fill: none;
+  stroke-width: 2;
+}
+.sheet-tools {
+  margin-bottom: 8px;
+}
+.sheet-tools input {
+  width: 100%;
+}
+.sheet-tools button[aria-pressed='true'] {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+.sheet-wrap {
+  max-height: min(57vh, 540px);
+  overflow: auto;
+}
+.sheet {
+  width: 100%;
+  border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
+}
+.sheet th {
+  position: sticky;
+  top: 0;
+  background: #1c2a32;
+  color: #abc1cb;
+  text-align: left;
+  font-weight: 500;
+}
+.sheet th,
+.sheet td {
+  padding: 5px;
+  border-bottom: 1px solid #ffffff13;
+  white-space: nowrap;
+}
+.sheet td:last-child,
+.sheet th:last-child {
+  text-align: right;
+}
+.sheet tbody tr:hover,
+.sheet tr.chosen {
+  background: #25424e;
+}
+.sheet button {
+  border: 0;
+  background: none;
+  color: inherit;
+  padding: 0;
+  text-align: left;
+  font: inherit;
+}
+.dot {
+  margin-right: 5px;
+}
+.module-note {
+  display: block;
+  margin: 7px 0 0;
+}
+#status {
+  position: fixed;
+  top: 45%;
+  left: 50%;
+  transform: translate(-50%);
+  background: #18242d;
+  border-radius: 8px;
+  padding: 8px 16px;
+}
+body [hidden] {
+  display: none !important;
+}
+html,
+body {
+  height: 100%;
+}
+.study select {
+  background: #182930;
+  color: #d8edf3;
+  border: 1px solid #49616b;
+  border-radius: 12px;
+  padding: 2px 7px;
+}
+.hist {
+  display: flex;
+  height: 70px;
+  align-items: flex-end;
+  gap: 2px;
+  border-bottom: 1px solid #68808b;
+}
+.hist button {
+  position: relative;
+  height: 100%;
+  min-width: 2px;
+  flex: 1;
+  padding: 0;
+  background: transparent;
+  border: 0;
+}
+.hist button:before {
+  content: '';
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  height: var(--height);
+  background: #71b4c3;
+  border-radius: 2px 2px 0 0;
+}
+.hist button:hover:before,
+.hist button:focus-visible:before {
+  background: #ffb778;
+}
+.axis {
+  font-size: 11px;
+  color: #b3c9d1;
+  margin-top: 3px;
+}
+[data-study-module='summary'][dock='free'],
+[data-study-module='connections'][dock='free'] {
+  border-radius: 12px;
+  box-shadow: 0 5px 16px #0004;
+}
+#tools {
+  display: none;
+  border-left: 1px solid #49626c;
+  padding: 0 3px;
+}
+[data-arrangement='shelf'] #tools {
+  display: flex;
+}
+#tools button {
+  height: 30px;
+  width: 34px;
+  justify-content: center;
+  padding: 4px;
+}
+#tools svg {
+  width: 18px;
+  height: 18px;
+  stroke: currentColor;
+  stroke-width: 1.65;
+  fill: none;
+  stroke-linejoin: round;
+}
+#tools circle {
+  fill: #17242c;
+}
+.summary-row input {
+  min-width: 0;
+  width: 45%;
+  padding: 3px 6px;
+  border: 1px solid #49616b;
+  border-radius: 5px;
+  background: #111a1f;
+}

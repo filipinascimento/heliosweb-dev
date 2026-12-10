@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Helios · Panel studies</title>
+    <link rel="icon" href="/docs/assets/helios-mark.svg" />
+    <link rel="stylesheet" href="./study.css" />
+  </head>
+  <body>
+    <main id="graph" aria-label="Research topics network"></main>
+    <nav id="pod" aria-label="Workspace tools">
+      <button id="switch" title="Choose arrangement">
+        <img src="/docs/assets/helios-mark.svg" alt="" /><span id="current"
+          >Shelf</span
+        ><small>⌄</small></button
+      ><span id="tools"
+        ><button
+          data-launch="data"
+          title="Open or save a network"
+          aria-label="Open or save a network"
+        >
+          <svg viewBox="0 0 24 24">
+            <path d="M3 7h7l2 2h9v10H3z M3 7V5h7l2 2h7" />
+          </svg></button
+        ><button
+          data-launch="sheet"
+          aria-label="Topic sheet"
+          title="Topic sheet"
+        >
+          <svg viewBox="0 0 24 24">
+            <rect x="3" y="5" width="18" height="14" rx="2" />
+            <path d="M3 10h18M3 14.5h18M10 10v9" />
+          </svg></button
+        ><button
+          data-launch="layout"
+          aria-label="Layout forces"
+          title="Layout forces"
+        >
+          <svg viewBox="0 0 24 24">
+            <path d="m6 8 11 3-7 7-4-10" />
+            <circle cx="6" cy="8" r="2.3" />
+            <circle cx="17" cy="11" r="2.3" />
+            <circle cx="10" cy="18" r="2.3" />
+          </svg></button></span
+      ><button id="panels" title="Browse panels">⊞ <span>Panels</span></button>
+    </nav>
+    <dialog id="menu">
+      <header>
+        <strong id="menu-title"></strong
+        ><button id="dismiss" aria-label="Close">×</button>
+      </header>
+      <div id="choices"></div>
+    </dialog>
+    <output id="status" role="status">Opening research topics…</output>
+    <script type="module" src="./study.js"></script>
+  </body>
+</html>
