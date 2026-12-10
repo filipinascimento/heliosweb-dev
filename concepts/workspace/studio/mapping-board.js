@@ -19,8 +19,24 @@ export function mappingBoard({ channels, attributes, selected, sourceFor, choose
   section.append(search,grid);
   const outputs = new Map(), inputs = new Map();
   let armed = null;
+  const preview = document.createElementNS(wires.namespaceURI, 'path');
+  preview.classList.add('wire-preview');
+  function trace(event) {
+    const source = outputs.get(armed);
+    if (!source || !event.clientX) return;
+    const origin = source.lastChild.getBoundingClientRect(), rect = grid.getBoundingClientRect();
+    const x1 = origin.left + origin.width / 2 - rect.left, y1 = origin.top + origin.height / 2 - rect.top;
+    const x2 = event.clientX - rect.left, y2 = event.clientY - rect.top, mid = (x1 + x2) / 2;
+    preview.setAttribute('stroke',fieldColor(armed));
+    preview.setAttribute('d',`M${x1} ${y1} C${mid} ${y1}, ${mid} ${y2}, ${x2} ${y2}`);
+    wires.append(preview);
+  }
+  grid.addEventListener('pointermove',trace);
+  grid.addEventListener('dragover',trace);
+  grid.addEventListener('pointerleave',() => preview.remove());
   function arm(name) {
     armed = name;
+    preview.remove();
     for (const [field,b] of outputs) b.setAttribute('aria-pressed',String(field === name));
     for (const [id,dest] of inputs) dest.disabled = name != null && !canConnect(id,name);
     grid.classList.toggle('connecting', name != null);
@@ -40,7 +56,12 @@ export function mappingBoard({ channels, attributes, selected, sourceFor, choose
   });
   for (const [id,name] of Object.entries(channels)) {
     const mapped = sourceFor(id);
-    const b = button('',() => armed == null ? choose(id) : connect(id,armed),'map-socket');
+    const commit = () => {
+      const module = section.closest('.module');
+      if (armed == null) choose(id); else connect(id,armed);
+      module?.querySelector('.map-channel-list [aria-pressed=true]')?.focus({preventScroll:true});
+    };
+    const b = button('',commit,'map-socket');
     b.setAttribute('aria-label',name+' channel');
     b.setAttribute('aria-pressed',String(selected === id));
     b.title = name + (mapped ? ' ← '+mapped : ' · fixed value');

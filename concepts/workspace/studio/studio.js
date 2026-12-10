@@ -864,13 +864,16 @@ function table(body, tab) {
     for (const item of items) {
       const r = rows.insertRow();
       r.dataset.id = item.id;
-      const pick = () => {
-        h.behavior.selection[nodes ? 'selectNodes' : 'selectEdges']([item.id]);
-        draw();
+      const pick = event => {
+        const toggle = event.metaKey || event.ctrlKey;
+        const mode = toggle && selected().has(item.id) ? 'remove' :
+          event.shiftKey || toggle ? 'add' : 'replace';
+        h.behavior.selection[nodes ? 'selectNodes' : 'selectEdges']([item.id], {mode});
       };
       r.classList.toggle('selected', selected().has(item.id));
-      r.ondblclick = () => { pick(); show('explore','inspect'); };
-      r.onclick = (event) => { if (!event.target.closest('button')) pick(); };
+      // Keep the row mounted between clicks so all engines produce the double click.
+      r.ondblclick = () => show('explore','inspect');
+      r.onclick = event => { if (!event.target.closest('button')) pick(event); };
       r.insertCell().append(button(String(item.id), pick, ''));
       if (!nodes) {
         r.insertCell().textContent = item.source;

@@ -66,7 +66,11 @@ try {
   await tab('style','Edges');
   await mapping.getByRole('button',{name:'Decoration channel'}).click();
   await tool('Network data'); await tab('data','Nodes');
-  await panel('data').locator('tbody tr').first().dblclick();
+  const rows = panel('data').locator('tbody tr');
+  await rows.nth(0).click();
+  await rows.nth(1).click({modifiers:['Shift']});
+  assert.equal(await panel('data').locator('tbody tr.selected').count(),2);
+  await rows.nth(0).dblclick();
   assert.ok(await panel('explore').locator('.inspector-fields').isVisible());
   await panel('explore').getByRole('button',{name:'Degree',exact:true}).click();
   await panel('data').getByRole('button',{name:'Map to node color'}).click();

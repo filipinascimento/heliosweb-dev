@@ -711,3 +711,5 @@ studio-map-board { display:block; }
   .canvas-tools { bottom:6px; gap:2px; padding:3px; }
   .canvas-tool {width:25px;height:27px;}
 }
+
+.map-wires .wire-preview { opacity:.85; stroke-width:1.75; stroke-dasharray:4 3; }
