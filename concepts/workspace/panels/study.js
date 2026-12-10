@@ -145,7 +145,21 @@ function ensure(key) {
       key,
       ui['create' + factories[key] + 'Panel']({ dock: 'free', editable: true }),
     );
-  const open = (k) => show(k, compact() ? 'free' : 'right');
+  const open = (k, channel) => {
+    const panel = visible.has(k)
+      ? panels.get(k)
+      : show(k, compact() ? 'free' : 'right');
+    panel.setCollapsed(false);
+    if (!channel) return;
+    const tab = channel.mode === 'node' ? 'Nodes' : 'Edges';
+    panel.body.querySelector('button[aria-label="' + tab + '"]').click();
+    const picker = panel.body.querySelector(
+      'select[aria-label="Visual channel"]',
+    );
+    picker.value = channel.key;
+    picker.dispatchEvent(new Event('change', { bubbles: true }));
+    picker.focus();
+  };
   let view;
   if (key === 'distribution') view = distribution(h, network, sample);
   else if (key === 'documents') view = documentStudy(sample);

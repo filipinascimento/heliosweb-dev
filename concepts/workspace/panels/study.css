@@ -407,3 +407,9 @@ body {
 .doc-list ~ .module-note {
   margin: 5px 0;
 }
+
+.study-button.channel-jump {
+  padding: 2px 8px;
+  border-radius: 12px;
+  font-size: 12px;
+}

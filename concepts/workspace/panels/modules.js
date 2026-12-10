@@ -57,7 +57,17 @@ export function mappingView(h, wiring, open, topics) {
             draw();
           };
           row.append(select);
-        } else row.append(make('b', info.source));
+        } else {
+          const jump = action(info.source + ' ↗', () =>
+            open('mappers', channel),
+          );
+          jump.classList.add('channel-jump');
+          jump.setAttribute(
+            'aria-label',
+            'Edit ' + channel.name.toLowerCase() + ' mapping',
+          );
+          row.append(jump);
+        }
         surface.append(row);
       }
       return;

@@ -37,6 +37,10 @@ try {
   await page.goto(studies.href + '#shelf');
   await page.getByLabel('Color nodes by').selectOption({ label: 'Degree' });
   await page.getByLabel('Color nodes by').selectOption({ label: 'Field' });
+  await page.getByRole('button', { name: 'Edit edge width mapping' }).click();
+  assert.equal(await page.getByLabel('Visual channel').inputValue(), 'width');
+  await page.getByRole('button', { name: 'Edit node size mapping' }).click();
+  assert.equal(await page.getByLabel('Visual channel').inputValue(), 'size');
   await page.goto(studies.href + '#ledger');
   await page.getByRole('searchbox', { name: 'Search sheet rows' }).fill('Protein folding');
   await page.getByRole('button', { name: 'Protein folding' }).click();
