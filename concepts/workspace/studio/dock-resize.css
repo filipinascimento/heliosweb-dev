@@ -7,7 +7,7 @@
 .dock-resizer {
   display: none;
 }
-@media (min-width: 801px) {
+@media (min-width:801px) and (min-height:501px), (min-width:1001px) {
   .dock-resizer:not([hidden]) {
     display: grid;
     place-items: center;

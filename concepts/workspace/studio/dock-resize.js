@@ -1,3 +1,4 @@
+import { desktopLayout } from './workspace-layout.js';
 // Keep separators outside dock contents. Panels can move without rebuilding their grips.
 export const horizontalDock = (side) => side === 'top' || side === 'bottom';
 
@@ -10,7 +11,7 @@ export function dockLimits(studio, side) {
 }
 
 export function mountDockResizers(studio, { requestedSize, resize, commit }) {
-  const desktop = matchMedia('(min-width:801px)');
+  const desktop = desktopLayout;
   const layer = document.createElement('div');
   layer.className = 'dock-resizers';
   studio.append(layer);

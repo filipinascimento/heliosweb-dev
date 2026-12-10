@@ -75,15 +75,34 @@ async function exercise(viewport, mobile) {
   await XYZ[1].fill('-0.5');
   await XYZ[1].press('Enter');
   near(await vector(), normalized([diagonal[0],-.5,diagonal[2]]));
-  await scene.getByText('Angles',{exact:true}).click();
+  const xyz = scene.getByRole('radio',{name:'XYZ',exact:true});
+  const polar = scene.getByRole('radio',{name:'Az·El',exact:true});
+  await xyz.press('ArrowRight');
+  assert.ok(await polar.isChecked());
+  assert.equal(await XYZ[2].isVisible(), false);
+  const elField = scene.getByRole('spinbutton',{name:'Light elevation in degrees'});
+  const azField = scene.getByRole('spinbutton',{name:'Light azimuth in degrees'});
+  const setNumeric = async (field,value) => {await field.fill(value);await field.press('Enter');};
+  await setNumeric(elField,'90');
+  await setNumeric(azField,'-113.243');
+  await polar.press('ArrowLeft');
+  near(await vector(),[0,1,0]);
+  await xyz.press('End');
+  assert.equal(Number(await azField.inputValue()),-113.243);
+  await setNumeric(elField,'4.893');
+  await polar.press('Home');
+  const a = -113.243*Math.PI/180, e = 4.893*Math.PI/180;
+  near(await vector(),[Math.sin(a)*Math.cos(e),Math.sin(e),Math.cos(a)*Math.cos(e)]);
+  await xyz.press('End');
   await setRange(angles,135);
   await setRange(scene.getByRole('slider',{name:'Light elevation',exact:true}),30);
   const expected = [Math.sin(3*Math.PI/4)*Math.cos(Math.PI/6),.5,Math.cos(3*Math.PI/4)*Math.cos(Math.PI/6)];
-  near(await vector(),expected);
   assert.equal(await globe.getAttribute('data-back'),'true');
   if (process.env.CAPTURE_DIR) await graphic.screenshot({path:resolve(process.env.CAPTURE_DIR,engine+(mobile?'-mobile':'-desktop')+'-rear.png')});
   await shading.uncheck();
   await shading.check();
+  assert.ok(await polar.isChecked());
+  await polar.press('Home');
   near(await vector(),expected);
   const bounds = await graphic.boundingBox();
   assert.ok(bounds.x >= 0 && bounds.x+bounds.width <=viewport.width+1, JSON.stringify(bounds));
@@ -99,6 +118,76 @@ async function exercise(viewport, mobile) {
   await page.getByRole('navigation',{name:'Workspace tools'}).getByRole('button',{name:'Light readout',exact:true}).click();
   const published = await page.locator('[data-key="light-readout"] output').textContent();
   near(published.split(',').map(Number), expected, .00001);
+  // Exercise the two orbit poles independently of how the camera panel converts
+  // its world axis into view space. The nearest handle is fixed for the drag.
+  await page.evaluate(async () => {
+    const {registerPanel} = await import('./panel-registry.js');
+    const {orbitAxisDirection} = await import('./light-direction.js');
+    registerPanel({id:'axis-readout', name:'Axis readout', group:'Scene', render({body,ui}) {
+      const log = document.createElement('output');
+      log.hidden = true;
+      log.dataset.count = 0;
+      const control = orbitAxisDirection(ui, [.6,0,.8], value=>{
+        log.value = value.join(',');
+        log.dataset.count = Number(log.dataset.count)+1;
+      });
+      body.append(control,log);
+    }});
+  });
+  await page.getByRole('navigation',{name:'Workspace tools'}).getByRole('button',{name:'Axis readout',exact:true}).click();
+  const section = page.locator('[data-key="axis-readout"]');
+  const axisGlobe = section.getByRole('button',{name:'Set orbit axis'});
+  const readout = section.locator('output');
+  const axisXYZ = [...'XYZ'].map(axis=>section.getByRole('spinbutton',{name:'Orbit axis '+axis,exact:true}));
+  const axisVector = () => Promise.all(axisXYZ.map(async field=>Number(await field.inputValue())));
+  await axisGlobe.scrollIntoViewIfNeeded();
+  const boundsAxis = await axisGlobe.boundingBox();
+  const midX = boundsAxis.x+boundsAxis.width/2, midY=boundsAxis.y+boundsAxis.height/2;
+  const xAt = x=>midX+x*boundsAxis.width/2;
+  if (mobile) await page.touchscreen.tap(xAt(-.5),midY);
+  else await page.mouse.click(xAt(-.5),midY);
+  near(await axisVector(),[.5,0,-Math.sqrt(.75)],.04);
+  assert.equal(await axisGlobe.locator('[data-sign="1"]').getAttribute('data-back'),'true');
+  if (!mobile) {
+    await page.mouse.move(xAt(-.5),midY); await page.mouse.down();
+    await page.mouse.move(xAt(.5),midY,{steps:4}); await page.mouse.up();
+    near(await axisVector(),[-.5,0,-Math.sqrt(.75)],.04);
+    await page.mouse.click(xAt(-.5),midY);
+    near(await axisVector(),[-.5,0,Math.sqrt(.75)],.04);
+  }
+  await axisGlobe.press('Home');
+  near(await axisVector(),diagonal);
+  const writes = await readout.getAttribute('data-count');
+  await section.getByRole('radio',{name:'XYZ',exact:true}).press('End');
+  await section.locator('[data-mode=axis]').evaluate(control=>control.setDirection([-.456,-.789,-.123]));
+  assert.ok(Number(await section.getByRole('spinbutton',{name:'Orbit axis azimuth in degrees'}).inputValue()) < -90);
+  if (process.env.CAPTURE_DIR) await section.locator('[data-mode=axis]').screenshot({path:resolve(process.env.CAPTURE_DIR,engine+(mobile?'-mobile':'-desktop')+'-axis.png')});
+  await section.getByRole('radio',{name:'Az·El',exact:true}).press('Home');
+  near(await axisVector(),normalized([-.456,-.789,-.123]));
+  // The translucent globe occludes the far pole. The near pole must stay
+  // recognizable as a faceted tip or a socketed cap, including head-on views.
+  await section.getByRole('radio',{name:'XYZ',exact:true}).press('End');
+  assert.ok(await section.getByText('Az°',{exact:true}).isVisible());
+  assert.ok(await section.getByText('El°',{exact:true}).isVisible());
+  const svg = axisGlobe.locator('svg');
+  const count = await svg.locator('*').count();
+  for (const [name,direction,sign] of [
+    ['oblique',[.68,.52,.52],1],
+    ['rear-oblique',[-.155,.454,-.877],-1],
+    ['tip',[0,0,1],1],
+    ['cap',[0,0,-1],-1],
+    ['vertical',[0,1,0],1],
+  ]) {
+    await section.locator('[data-mode=axis]').evaluate((control,v)=>control.setDirection(v),direction);
+    assert.equal(await svg.locator(':scope > g:last-child').getAttribute('data-sign'),String(sign));
+    assert.equal(await svg.locator('*').count(),count);
+    if(name==='tip') assert.equal(await svg.locator('.orbit-tip polygon:visible').count(),6);
+    if(name==='cap') assert.ok(await svg.locator('.orbit-end-cap').isVisible());
+    if(process.env.CAPTURE_DIR) await section.locator('[data-mode=axis]').screenshot({
+      path:resolve(process.env.CAPTURE_DIR,engine+(mobile?'-mobile':'-desktop')+'-axis-'+name+'.png'),
+    });
+  }
+  assert.equal(await readout.getAttribute('data-count'),writes);
   await context.close();
 }
 try {

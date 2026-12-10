@@ -11,16 +11,16 @@
   font:500 12px/1.35 system-ui,sans-serif;overflow-wrap:anywhere;
 }
 #library #nav :is(.nav-short,.nav-long) {max-width:100%;white-space:normal;overflow-wrap:anywhere;}
-@media(min-width:801px) {
+@media(min-width:801px) and (min-height:501px), (min-width:1001px) {
   body:not(.nav-expanded):not(.mobile-nav) #library {width:68px;padding-inline:3px;scrollbar-width:thin;}
   #library #nav .nav-short {line-height:1.2;}
   #library #nav button {min-width:0;}
   #library #nav .nav-long {min-width:0;}
 }
-@media(pointer:coarse),(max-width:800px) {
+@media(pointer:coarse),(max-width:800px), (max-width:1000px) and (max-height:500px) {
   .module .tabs[data-icons-only] > .illustrated-tab {min-width:44px;}
 }
-@media(max-width:800px) {
+@media(max-width:800px), (max-width:1000px) and (max-height:500px) {
   #library #nav {scroll-snap-type:x proximity;}
   #library #nav button {width:auto;min-width:54px;max-width:100px;flex:1 0 auto;padding-inline:4px;scroll-snap-align:start;}
   #library #nav button:first-child {position:static;}

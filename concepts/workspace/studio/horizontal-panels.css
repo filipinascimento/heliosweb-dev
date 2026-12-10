@@ -1,5 +1,5 @@
 /* Dock contents respond to their own width, including when several panels share a row. */
-@media (min-width: 801px) {
+@media (min-width:801px) and (min-height:501px), (min-width:1001px) {
   .module:is([data-dock=top], [data-dock=bottom]) > .module-content {
     container: horizontal-panel / inline-size;
   }

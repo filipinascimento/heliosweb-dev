@@ -1,3 +1,4 @@
+import { desktopLayout } from './workspace-layout.js';
 import { mountAdaptiveTabs } from './adaptive-tabs.js';
 import {homeView,workspaceGlyph} from './home-view.js';
 import {loadExample} from './workspace-examples.js';
@@ -417,7 +418,7 @@ function openPanel(key, tab) {
       setSheetSize(sheetSizes[(current+1)%sheetSizes.length]);
     }, 'sheet-size');
     header.addEventListener('pointerdown', event => {
-      if (!matchMedia('(max-width:800px)').matches || !event.isPrimary || event.button!==0 || event.target.closest('button')) return;
+      if (!sizeSheet.getClientRects().length || !event.isPrimary || event.button!==0 || event.target.closest('button')) return;
       header.setPointerCapture(event.pointerId);
       const finish = end => {
         if (end.pointerId !== event.pointerId) return;
@@ -591,7 +592,7 @@ function configureWorkspaceDrawer() {
   trigger.popoverTargetElement = drawer;
   const position = () => {
     const rect = trigger.getBoundingClientRect();
-    if (matchMedia('(max-width:800px)').matches) {
+    if (!desktopLayout.matches) {
       drawer.style.left = '6px';
       drawer.style.top = 'auto';
       drawer.style.bottom = (innerHeight - rect.top + 5) + 'px';
@@ -828,8 +829,9 @@ async function start() {
     if (refresh) paint(existing,tab);
   },detach,openNetwork,onChange:() => {editTools?.(controls.get('inspector.edit',false)); scheduleDraft();}});
   controls.inspectField = inspectField;
+  controls.changed = scheduleDraft;
   editTools = mountCanvasTools(h,show);
-  const desktop = matchMedia('(min-width:801px)');
+  const desktop = desktopLayout;
   const memberOf = side => [...panels.values()].find(p => p.dock===side);
   const grips = mountDockResizers($('studio'), {
     requestedSize: side => horizontalDock(side) ? rowHeights[side] : memberOf(side)?.width,

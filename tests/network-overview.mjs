@@ -43,6 +43,20 @@ try {
     }
     await commands.getByRole('button',{name:'Save network…'}).click();
     await page.locator('.module[data-key=output] button:has-text("Download network")').waitFor();
+    if (width === 390) {
+      await page.getByRole('navigation', {name:'Workspace tools'}).getByRole('button',{name:'Network data',exact:true}).click();
+      for (const landscape of [{width:750,height:342}, {width:932,height:430}]) {
+        await page.setViewportSize(landscape);
+        const [side,graph,rail,tool] = await Promise.all([panel.boundingBox(),page.locator('#canvas-area').boundingBox(),page.locator('#library').boundingBox(),page.locator('.canvas-tool-corner').boundingBox()]);
+        assert.ok(graph.height>landscape.height*.8 && Math.abs(graph.x+graph.width-side.x)<1);
+        assert.ok(Math.abs(side.y+side.height-rail.y)<1);
+        assert.ok(rail.height<=46 && tool.width<=44 && tool.height<=44);
+        assert.equal(await panel.locator('.sheet-size').isVisible(), false);
+        if (process.env.REVIEW_DIR) await page.screenshot({path:resolve(process.env.REVIEW_DIR,'landscape-'+landscape.width+'.png')});
+      }
+      await page.setViewportSize({width:390,height:844});
+      assert.ok(await panel.locator('.sheet-size').isVisible());
+    }
     await page.close();
   }
   console.log(engine+': network overview, counts, alignment, file actions and touch targets passed at 1440, 390 and 320px.');

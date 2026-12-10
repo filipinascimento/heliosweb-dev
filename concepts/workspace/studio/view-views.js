@@ -1,3 +1,5 @@
+import { orbitAxisDirection } from './light-direction.js';
+
 // These views use graph behaviors for their data. All presentation belongs to Studio.
 function textNode(tag, text, className) {
   const element = document.createElement(tag);
@@ -203,48 +205,152 @@ function layoutEditor(ui, h) {
   return [body];
 }
 
-function cameraEditor(ui, h) {
-  const controls = h.cameraControls();
-  const pose = h.cameraPose();
-  const is3D = pose.mode === '3d';
-  const cameraNumber = (label, prop, value, limits) => ui.row(label,
-    numberControl(ui, 'camera.' + prop, value, limits, next => h.cameraControls({ [prop]: next })));
-  const cameraToggle = (label, prop) => ui.row(label,
-    ui.toggle('camera.' + prop, controls[prop] === true, next => h.cameraControls({ [prop]: next })));
-  const axis = controls.orbitAxis ?? [0, 1, 0];
-  const inputAxis = document.createElement('div');
-  inputAxis.className = 'camera-axis';
-  ['X','Y','Z'].forEach((component, i) => {
-    const input = numberControl(ui, 'camera.axis.' + component, axis[i], {min:-1, max:1, step:0.1}, next => {
-      const vector = Array.from(h.cameraControls().orbitAxis ?? [0, 1, 0]);
-      vector[i] = next;
-      if (Math.hypot(...vector)) h.cameraControls({ orbitAxis: vector });
-    });
-    input.setAttribute('aria-label', 'Orbit axis ' + component);
-    inputAxis.append(input);
-  });
-  const orbit = ui.more('3D orbit',
-    cameraToggle('Orbit', 'orbit'),
-    cameraNumber('Turns per second', 'orbitSpeed', controls.orbitSpeed ?? 0.08, {min:0, sliderMax:1, step:0.01}),
-    ui.row('Direction', ui.select('camera.direction', [['1','Clockwise'],['-1','Counterclockwise']],
-      String(controls.orbitDirection ?? 1), next => h.cameraControls({ orbitDirection: Number(next) }))),
-    ui.row('Axis · X / Y / Z', inputAxis));
-  const prop = is3D ? 'distance' : 'zoom';
-  const panel = ui.part('camera', 'Camera');
-  const sections = textNode('div', '', 'dock-sections');
-  const framing = document.createElement('div');
-  framing.append(
-    ui.row('Frame', ui.action('Fit network', () => h.requestFrameNetwork({ resetOrientation:false }))),
-    ui.row(is3D ? 'Distance' : 'Zoom', numberControl(ui, 'camera.' + prop, pose[prop], {min:0.001, sliderMin:is3D ? 1 : 0.05, sliderMax:is3D ? 10000 : 15, scale:'log', step:'any'},
-      value => h.setCameraPose({ [prop]: value }))),
-    cameraToggle('Keep graph in view', 'autoFit'));
-  sections.append(framing, ui.more('Framing & transitions',
-      cameraNumber('Fit interval (ms)', 'autoFitIntervalMs', controls.autoFitIntervalMs ?? 900, {min:100, max:5000, step:100}),
-      cameraToggle('Animate moves', 'animation'),
-      cameraNumber('Duration (ms)', 'animationDurationMs', controls.animationDurationMs ?? 520, {min:0, sliderMax:2000, step:10})),
-    orbit);
-  panel.replaceChildren(panel.firstElementChild,sections);
-  return [panel];
+// The camera stores its orbit axis in world space. The pad uses right, up and
+// toward the viewer, matching the camera renderer's right, up and -forward basis.
+function orbitBasis(h) {
+  const camera = h.renderer.camera;
+  camera.updateBasis();
+  return [camera.right, camera.up, camera.forward];
+}
+function viewAxis(h, world) {
+  return orbitBasis(h).map((axis, i) =>
+    (i === 2 ? -1 : 1) * (world[0]*axis[0] + world[1]*axis[1] + world[2]*axis[2]));
+}
+function worldAxis(h, view) {
+  const [right, up, forward] = orbitBasis(h);
+  return [0,1,2].map(i => view[0]*right[i] + view[1]*up[i] - view[2]*forward[i]);
+}
+
+class StudioCameraOptions extends HTMLElement {
+  configure(ui, h) {
+    this.ui = ui;
+    this.helios = h;
+    this.className = 'dock-sections';
+    return this;
+  }
+  connectedCallback() {
+    const h = this.helios;
+    this.render();
+    // The panel can move between its owner and a detached dock without repainting.
+    this.events = new AbortController();
+    const options = {signal:this.events.signal};
+    const showOrbitTarget = () => {
+      if (location.hash !== '#orbit-axis') return;
+      const orbit = this.querySelector('#orbit-axis');
+      orbit.open = true;
+      orbit.scrollIntoView({block:'nearest'});
+    };
+    window.addEventListener('hashchange',showOrbitTarget,options);
+    if (!this.mounted) showOrbitTarget();
+    this.mounted = true;
+    h.on('mode:changed', () => this.render(), options);
+    h.on('camera:control-change', () => this.syncControls(), options);
+    h.on('camera:move', () => {
+      if (this.timer != null) return;
+      this.timer = setTimeout(() => {
+        this.timer = null;
+        this.syncPose();
+      }, 100);
+    }, options);
+  }
+  disconnectedCallback() {
+    this.events?.abort();
+    clearTimeout(this.timer);
+    this.timer = null;
+  }
+  render() {
+    const h = this.helios, ui = this.ui, controls = h.cameraControls(), pose = h.cameraPose();
+    const is3D = pose.mode === '3d';
+    const open = new Set([...this.children].filter(el => el.open).map(el => el.querySelector('summary')?.textContent));
+    const sync = [];
+    const write = (prop, value) => h.cameraControls({[prop]:value}, {source:'ui', reason:'studio-camera'});
+    const updateNumber = (input, value) => {
+      if (input.valueAsNumber === value || input === document.activeElement) return;
+      input.value = value;
+      input.dispatchEvent(new Event('input'));
+    };
+    function cameraNumber(label, prop, limits) {
+      const field = numberControl(ui, 'camera.' + prop, controls[prop], limits, value => write(prop,value));
+      const row = ui.row(label,field);
+      sync.push(current => updateNumber(field,current[prop]));
+      return row;
+    }
+    function cameraToggle(label, prop) {
+      const field = ui.toggle('camera.' + prop, controls[prop], value => write(prop,value));
+      sync.push(current => { field.checked = current[prop] === true; });
+      return ui.row(label,field);
+    }
+    const framing = document.createElement('div');
+    const prop = is3D ? 'distance' : 'zoom';
+    const distance = numberControl(ui, 'camera.'+prop, pose[prop],
+      {min:0.001,sliderMin:is3D?1:0.05,sliderMax:is3D?10000:15,scale:'log',step:'any'},
+      value => h.setCameraPose({[prop]:value},{source:'ui'}));
+    framing.append(
+      ui.row('Frame', ui.action('Fit network', () => h.requestFrameNetwork({resetOrientation:false}))),
+      ui.row(is3D ? 'Distance' : 'Zoom',distance),
+      cameraToggle('Keep graph in view','autoFit'));
+    const transitions = ui.more('Framing & transitions',
+      cameraNumber('Fit interval (ms)','autoFitIntervalMs',{min:100,max:5000,step:100}),
+      cameraToggle('Animate moves','animation'),
+      cameraNumber('Duration (ms)','animationDurationMs',{min:0,sliderMax:2000,step:10}));
+    const orbit = ui.more('3D orbit');
+    orbit.id = 'orbit-axis';
+    let syncAxis;
+    if (is3D) {
+      let lastView = viewAxis(h,controls.orbitAxis);
+      const widget = orbitAxisDirection(ui,lastView,next => {
+        lastView = next.slice();
+        write('orbitAxis',worldAxis(h,next));
+        ui.changed?.();
+      });
+      syncAxis = current => {
+        if (!orbit.open) return;
+        const next = viewAxis(h,current.orbitAxis);
+        if (next.every((v,i) => Math.abs(v-lastView[i]) < 1e-5)) return;
+        lastView = next;
+        widget.setDirection(next);
+      };
+      orbit.addEventListener('toggle',()=>syncAxis(h.cameraControls()));
+      const direction = ui.select('camera.direction', [['1','Clockwise'],['-1','Counterclockwise']],
+        String(controls.orbitDirection),value => write('orbitDirection',Number(value)));
+      sync.push(current => { direction.value = String(current.orbitDirection); });
+      orbit.append(
+        cameraToggle('Orbit','orbit'),
+        cameraNumber('Turns per second','orbitSpeed',{min:0,max:10,sliderMax:1,step:0.01}),
+        ui.row('Direction',direction),widget);
+    } else {
+      const enter = ui.action('Switch to 3D', async () => {
+        enter.disabled = true;
+        try {
+          await h.setMode('3d');
+          ui.set('scene.dim','3D');
+        } finally {
+          enter.disabled = false;
+        }
+      });
+      orbit.append(enter);
+    }
+    this.replaceChildren(framing,transitions,orbit);
+    for (const fold of [transitions,orbit]) fold.open = open.has(fold.querySelector('summary').textContent);
+    this.syncControls = () => {
+      const current = h.cameraControls();
+      for (const apply of sync) apply(current);
+      syncAxis?.(current);
+    };
+    this.syncPose = () => {
+      updateNumber(distance,h.cameraPose()[prop]);
+      if (syncAxis && orbit.open) syncAxis(h.cameraControls());
+    };
+    this.syncControls();
+    this.syncPose();
+  }
+}
+if (!customElements.get('studio-camera-options')) customElements.define('studio-camera-options',StudioCameraOptions);
+
+function cameraEditor(ui,h) {
+  if (ui.parts.has('camera')) return [ui.parts.get('camera')];
+  const controls = document.createElement('studio-camera-options').configure(ui,h);
+  return [ui.part('camera','Camera',controls)];
 }
 
 export function motionView(tab, ui, h) {

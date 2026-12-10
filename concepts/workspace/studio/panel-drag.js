@@ -1,3 +1,4 @@
+import { desktopLayout } from './workspace-layout.js';
 // The preview uses the same dock and insertion point as the eventual drop.
 export function enablePanelDragging(panel, header, { place, commit, focus, rowBounds }) {
   header.title = 'Drag to dock or float';
@@ -6,7 +7,7 @@ export function enablePanelDragging(panel, header, { place, commit, focus, rowBo
       start.button !== 0 ||
       !start.isPrimary ||
       start.target.closest('button') ||
-      !matchMedia('(min-width:801px)').matches
+      !desktopLayout.matches
     )
       return;
     const original = {

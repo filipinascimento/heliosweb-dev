@@ -1,3 +1,4 @@
+import { orbitGlobe } from './orbit-globe.js';
 import { el } from './catalog.js';
 
 const DIAGONAL = [1, 1, 1].map((n) => n / Math.sqrt(3));
@@ -41,12 +42,17 @@ function makeArrow() {
   });
   function render(sourceX, sourceY, sourceZ) {
     // Helios stores surface-to-source L. Incoming light travels along -L.
-    const x = -sourceX, y = -sourceY, z = -sourceZ;
+    const x = -sourceX,
+      y = -sourceY,
+      z = -sourceZ;
     const sourceScreenX = round(50 + 40 * sourceX);
     const sourceScreenY = round(50 - 40 * sourceY);
     const planar = Math.hypot(x, y);
     const angle = Math.atan2(-y, x);
-    group.setAttribute('transform', `translate(${sourceScreenX} ${sourceScreenY}) rotate(${round(degrees(angle))})`);
+    group.setAttribute(
+      'transform',
+      `translate(${sourceScreenX} ${sourceScreenY}) rotate(${round(degrees(angle))})`,
+    );
     const front = z >= 0;
     // Draw adjacent closed solids from back to front. At the poles their projected
     // footprints overlap, but the cone remains in front of the shaft when z > 0.
@@ -89,13 +95,18 @@ function makeArrow() {
   return { group, render };
 }
 
-function makeGlobe() {
+function makeGlobe(axis) {
   const globe = el('button', null, 'light-globe');
   globe.type = 'button';
-  globe.setAttribute('aria-label', 'Set light source direction');
+  globe.setAttribute('aria-label', axis ? 'Set orbit axis' : 'Set light source direction');
   globe.title =
-    'Drag to place the light. The arrow points from the source toward the node. +X is right, +Y is up, +Z is toward you. Arrow keys adjust X/Y, Page Up/Down adjusts Z. Hold Shift for fine adjustment. Home resets.';
+    (axis
+      ? 'Drag either end of the orbit axis. The marked end is positive. '
+      : 'Drag to place the light on the facing hemisphere. The arrow points from the source toward the node. ') +
+    '+X is right, +Y is up, +Z is toward you. Arrow keys adjust X/Y, Page Up/Down adjusts Z. Hold Shift for fine adjustment. Space flips depth. Home resets.';
   const diagram = svg('svg', { viewBox: '0 0 100 100', 'aria-hidden': true });
+  globe.append(diagram);
+  if (axis) return { globe, render: orbitGlobe(diagram, svg) };
   const id = 'studio-light-' + ++sequence;
   const defs = svg('defs');
   const glow = svg('radialGradient', { id, gradientUnits: 'userSpaceOnUse', r: 73 });
@@ -138,21 +149,20 @@ function makeGlobe() {
       );
     }
     arrow.render(x, y, z);
-    globe.setAttribute('aria-description', vector.map((v, i) => 'XYZ'[i] + ' ' + round(v)).join(', '));
   }
-  globe.append(diagram);
   return { globe, render };
 }
 
-export function lightDirection(ui, initial = DIAGONAL, onChange) {
-  const { globe, render: drawGlobe } = makeGlobe();
+function directionControl(ui, initial, key, axisMode, onChange) {
+  const fieldName = axisMode ? 'Orbit axis' : 'Light';
+  const { globe, render: drawGlobe } = makeGlobe(axisMode);
   const control = el('div', null, 'light-direction');
   const axes = el('div', null, 'light-components');
   const angles = el('div', null, 'light-angles');
-  let vector = unit(
-    String(ui.get('scene.direction', initial)).split(',').map(Number),
-    unit(Array.from(initial), DIAGONAL),
-  );
+  let vector = unit(Array.from(initial, Number), DIAGONAL);
+  let axisSign = 1;
+  let azimuth = 0;
+  let elevation = 0;
   let published = vector,
     timer = null,
     last = -Infinity,
@@ -167,7 +177,7 @@ export function lightDirection(ui, initial = DIAGONAL, onChange) {
     if (published.every((n, i) => n === vector[i])) return;
     published = vector;
     last = performance.now();
-    ui.set('scene.direction', vector.join(', '));
+    if (!axisMode) ui.set(key, vector.join(', '));
     onChange?.(vector);
   }
   function update(next, final = false) {
@@ -203,8 +213,8 @@ export function lightDirection(ui, initial = DIAGONAL, onChange) {
     const row = el('div', null, 'light-component');
     const input = el('input');
     Object.assign(input, { type: 'number', min: -1, max: 1, step: 0.01, inputMode: 'decimal' });
-    input.setAttribute('aria-label', 'Light ' + axis);
-    const slider = track('Light ' + axis + ' slider', -1, 1, 0.01);
+    input.setAttribute('aria-label', fieldName + ' ' + axis);
+    const slider = track(fieldName + ' ' + axis + ' slider', -1, 1, 0.01);
     slider.oninput = () => slide(i);
     slider.onchange = publish;
     function commit() {
@@ -230,21 +240,43 @@ export function lightDirection(ui, initial = DIAGONAL, onChange) {
     ['Azimuth', -180, 180],
     ['Elevation', -90, 90],
   ].map(([name, min, max]) => {
-    const row = el('label'),
-      value = el('output'),
-      slider = track('Light ' + name.toLowerCase(), min, max, 1);
-    slider.oninput = () => {
-      const [a, e] = angular.map((part) => (part.slider.valueAsNumber * Math.PI) / 180);
-      update([Math.sin(a) * Math.cos(e), Math.sin(e), Math.cos(a) * Math.cos(e)]);
-    };
+    const row = el('div', null, 'light-angle');
+    const field = el('input');
+    Object.assign(field, { type: 'number', min, max, step: 'any', inputMode: 'decimal' });
+    field.setAttribute('aria-label', fieldName + ' ' + name.toLowerCase() + ' in degrees');
+    const slider = track(fieldName + ' ' + name.toLowerCase(), min, max, 1);
+    function apply(value, final) {
+      if (!Number.isFinite(value) || value < min || value > max) return render();
+      if (name === 'Azimuth') azimuth = value;
+      else elevation = value;
+      const a = (azimuth * Math.PI) / 180,
+        e = (elevation * Math.PI) / 180;
+      const planar = Math.abs(elevation) === 90 ? 0 : Math.cos(e);
+      update([Math.sin(a) * planar, Math.sin(e), Math.cos(a) * planar], final);
+    }
+    slider.oninput = () => apply(slider.valueAsNumber, false);
     slider.onchange = publish;
-    row.append(el('span', name), value, slider);
+    field.onchange = () => apply(field.valueAsNumber, true);
+    field.onkeydown = (event) => {
+      if (event.key === 'Enter') {
+        event.preventDefault();
+        field.blur();
+      }
+    };
+    const short = name === 'Azimuth' ? 'Az°' : 'El°';
+    row.title =
+      name === 'Azimuth'
+        ? 'Azimuth in degrees, measured from +Z toward +X'
+        : 'Elevation in degrees, measured toward +Y';
+    row.append(el('span', short), slider, field);
     angles.append(row);
-    return { value, slider };
+    return { field, slider };
   });
   function render() {
     const [x, y, z] = vector;
     drawGlobe(vector);
+    globe.dataset.back = String(z < 0);
+    globe.setAttribute('aria-description', vector.map((v, i) => 'XYZ'[i] + ' ' + round(v)).join(', '));
     for (let i = 0; i < 3; i++) {
       const a = vector[(i + 1) % 3],
         b = vector[(i + 2) % 3],
@@ -253,16 +285,19 @@ export function lightDirection(ui, initial = DIAGONAL, onChange) {
       fields[i].value = String(round(vector[i]));
       setTrack(sliders[i], vector[i]);
     }
-    const planar = Math.hypot(x, z),
-      az = planar > EPSILON ? degrees(Math.atan2(x, z)) : angular[0].slider.valueAsNumber;
-    const values = [az, degrees(Math.atan2(y, planar))];
-    angular.forEach(({ value, slider }, i) => {
-      setTrack(slider, Math.round(values[i]));
-      value.value = slider.value + '°';
-      slider.setAttribute('aria-valuetext', value.value);
+    const planar = Math.hypot(x, z);
+    // Azimuth is undefined at the poles. Keep the last bearing until the user
+    // moves off the pole, even when they switch to XYZ and back.
+    if (planar > EPSILON) azimuth = degrees(Math.atan2(x, z));
+    elevation = degrees(Math.atan2(y, planar));
+    angular.forEach(({ field, slider }, i) => {
+      const degreesValue = i ? elevation : azimuth;
+      field.value = String(round(degreesValue));
+      setTrack(slider, degreesValue);
+      slider.setAttribute('aria-valuetext', round(degreesValue) + '°');
     });
   }
-  function aim(e, final) {
+  function aim(e, final, start = false) {
     const rect = globe.getBoundingClientRect(),
       size = Math.max(1, Math.min(rect.width, rect.height));
     const x = (2 * (e.clientX - (rect.left + rect.width / 2))) / size,
@@ -270,7 +305,12 @@ export function lightDirection(ui, initial = DIAGONAL, onChange) {
     const length = Math.max(1, Math.hypot(x, y));
     const px = x / length,
       py = y / length;
-    update([px, py, Math.sqrt(Math.max(0, 1 - px * px - py * py))], final);
+    if (start && axisMode) {
+      const nearPositive = Math.hypot(px - vector[0], py - vector[1]);
+      const nearNegative = Math.hypot(px + vector[0], py + vector[1]);
+      axisSign = nearNegative < nearPositive ? -1 : 1;
+    }
+    update([axisSign * px, axisSign * py, axisSign * Math.sqrt(Math.max(0, 1 - px * px - py * py))], final);
   }
   globe.onpointerdown = (e) => {
     if (!e.isPrimary || e.button !== 0) return;
@@ -278,7 +318,7 @@ export function lightDirection(ui, initial = DIAGONAL, onChange) {
     globe.focus({ preventScroll: true });
     pointer = e.pointerId;
     globe.setPointerCapture(pointer);
-    aim(e, false);
+    aim(e, false, true);
   };
   globe.onpointermove = (e) => {
     if (pointer === e.pointerId) aim(e, false);
@@ -332,11 +372,63 @@ export function lightDirection(ui, initial = DIAGONAL, onChange) {
     e.preventDefault();
     update(next, true);
   };
-  render();
-  control.append(globe, axes);
   const section = el('div', null, 'light-direction-field');
-  const label = el('div', 'Light from');
-  label.title = 'Light source direction relative to the camera';
-  section.append(label, control, ui.more('Angles', angles));
+  section.dataset.mode = axisMode ? 'axis' : 'light';
+  function showRepresentation(mode) {
+    axes.hidden = mode !== 'xyz';
+    angles.hidden = mode !== 'angles';
+  }
+  const choice = ui.segment(
+    key + '.representation',
+    [
+      ['xyz', 'XYZ'],
+      ['angles', 'Az·El'],
+    ],
+    'xyz',
+    showRepresentation,
+  );
+  choice.setAttribute('aria-label', fieldName + ' coordinates');
+  choice.children[0].title = 'Cartesian components (X, Y, Z)';
+  choice.children[1].title = 'Azimuth and elevation in degrees';
+  const label = el('div', axisMode ? 'Orbit axis' : 'Light from');
+  label.title = axisMode
+    ? 'Signed rotation axis relative to the camera'
+    : 'Light source direction relative to the camera';
+  const head = el('div', null, 'direction-head');
+  head.append(label, choice);
+  showRepresentation(choice.value);
+  render();
+  control.append(globe, axes, angles);
+  section.append(head, control);
+  section.setDirection = (v) => {
+    if (pointer !== null) return;
+    const next = unit(Array.from(v, Number), vector);
+    if (next.every((n, i) => Math.abs(n - vector[i]) < 1e-12)) return;
+    clearTimeout(timer);
+    timer = null;
+    published = vector = next;
+    render();
+  };
   return section;
+}
+
+/** Edits the view-space direction toward the source. The arrow depicts incoming light. */
+export function lightDirection(ui, initial = DIAGONAL, onChange) {
+  const saved = String(ui.get('scene.direction', initial)).split(',').map(Number);
+  return directionControl(
+    ui,
+    unit(saved, unit(Array.from(initial), DIAGONAL)),
+    'scene.direction',
+    false,
+    onChange,
+  );
+}
+
+/**
+ * Edits a signed axis expressed in the current camera basis. The caller owns the
+ * world-space axis and can refresh the control with element.setDirection(viewAxis).
+ * Only user edits call onChange. Choosing XYZ or angles changes the editor alone.
+ */
+export function orbitAxisDirection(ui, initial = [0, 1, 0], onChange) {
+  return directionControl(ui, initial, 'camera.orbitAxis', true, onChange);
 }

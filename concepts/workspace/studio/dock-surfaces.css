@@ -16,7 +16,7 @@
 }
 :is(.map-field-list, .sheet-wrap) { padding-inline-start: 3px; }
 
-@media (max-width: 800px) {
+@media (max-width:800px), (max-width:1000px) and (max-height:500px) {
   #studio :is(.dock, #floats) > .module {
     border: 0;
     border-radius: 0;
