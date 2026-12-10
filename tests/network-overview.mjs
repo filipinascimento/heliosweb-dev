@@ -41,6 +41,34 @@ try {
       assert.equal(await panel.getByRole('tab',{name:target,exact:true}).getAttribute('aria-selected'),'true');
       await panel.getByRole('tab',{name:'Network',exact:true}).click();
     }
+    const editable = panel.getByRole('switch',{name:'Editable network'});
+    const addNode = page.getByRole('button',{name:'Add node',exact:true});
+    assert.equal(await editable.isChecked(),false);
+    await editable.check();
+    await addNode.waitFor();
+    if (width === 1440) {
+      await node.click();
+      await panel.locator('.sheet-grid tbody tr').first().dblclick();
+      const inspector = page.locator('.module[data-key=explore]');
+      const topic = inspector.getByRole('textbox',{name:'Topic',exact:true});
+      await topic.waitFor();
+      assert.equal(await inspector.getByRole('switch',{name:/edit.*network/i}).count(),0);
+      await inspector.getByRole('button',{name:'Keep Inspect & select open'}).click();
+      await page.locator('#nav [data-panel=data]').click();
+      await panel.getByRole('tab',{name:'Network',exact:true}).click();
+      await editable.uncheck();
+      assert.equal(await topic.count(),0);
+      await editable.check();
+      await topic.waitFor();
+      await page.locator('#save').click();
+      await page.locator('#save[data-state=saved]').waitFor();
+      await page.reload();
+      await page.locator('body[data-ready]').waitFor();
+      assert.equal(await editable.isChecked(),true);
+      await addNode.waitFor();
+    }
+    await editable.uncheck();
+    assert.equal(await addNode.isVisible(),false);
     await commands.getByRole('button',{name:'Save network…'}).click();
     await page.locator('.module[data-key=output] button:has-text("Download network")').waitFor();
     if (width === 390) {

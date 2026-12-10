@@ -208,7 +208,7 @@ function restore(a) {
   rowEnds.restore(a.rowEnds);
   awaitingRegistration.clear();
   controls.restore(a.settings);
-  editTools?.(controls.get('inspector.edit',false));
+  h.editing(controls.get('inspector.edit',false));
   setNavExpanded(a.navExpanded === true);
   for (const item of [...(a.placements || []), ...a.panels]) {
     if (typeof item?.key === 'string') placements.set(item.key, item);
@@ -827,10 +827,12 @@ async function start() {
     const refresh = existing && existing.tab === tab;
     show(key,tab);
     if (refresh) paint(existing,tab);
-  },detach,openNetwork,onChange:() => {editTools?.(controls.get('inspector.edit',false)); scheduleDraft();}});
+  },detach,openNetwork,onChange:scheduleDraft});
   controls.inspectField = inspectField;
   controls.changed = scheduleDraft;
   editTools = mountCanvasTools(h,show);
+  h.on('editing:changed', () => editTools(h.editing()));
+  editTools(h.editing());
   const desktop = desktopLayout;
   const memberOf = side => [...panels.values()].find(p => p.dock===side);
   const grips = mountDockResizers($('studio'), {
@@ -942,7 +944,7 @@ async function start() {
       scheduleDraft();
       stats();
       panels.get('data')?.body.onSelection?.();
-      editTools?.(controls.get('inspector.edit',false));
+      editTools?.(h.editing());
       const explore = panels.get('explore');
       if (explore && ['inspect','select'].includes(explore.tab)) paint(explore, explore.tab);
 

@@ -109,17 +109,33 @@ function makeGlobe(axis) {
   if (axis) return { globe, render: orbitGlobe(diagram, svg) };
   const id = 'studio-light-' + ++sequence;
   const defs = svg('defs');
-  const glow = svg('radialGradient', { id, gradientUnits: 'userSpaceOnUse', r: 73 });
-  for (const [at, opacity] of [
-    [0, 0.63],
-    [0.42, 0.34],
-    [1, 0.03],
-  ]) {
-    glow.append(svg('stop', { offset: at, 'stop-color': '#ffeabc', 'stop-opacity': opacity }));
+  // Use a hemisphere as the height map for diffuse lighting. Sampling angles
+  // evenly gives the steep silhouette more stops than the shallow center.
+  const height = svg('radialGradient', { id: id + '-height' });
+  for (let i = 0; i <= 48; i++) {
+    const angle = Math.PI * i / 96;
+    height.append(svg('stop', { offset: Math.sin(angle), 'stop-opacity': Math.cos(angle) }));
   }
-  defs.append(glow);
-  const shell = svg('circle', { cx: 50, cy: 50, r: 42, class: 'light-shell' });
-  const illuminated = svg('path', { class: 'light-illumination', fill: 'url(#' + id + ')' });
+  const filter = svg('filter', {
+    id, filterUnits: 'userSpaceOnUse', x: 5, y: 5, width: 90, height: 90,
+    'color-interpolation-filters': 'sRGB',
+  });
+  const diffuse = svg('feDiffuseLighting', { in: 'SourceAlpha', surfaceScale: 42 });
+  const light = svg('feDistantLight');
+  diffuse.append(light);
+  // Soften quantization in the height map before tinting the light. The
+  // arrow, reference grid and rim stay sharp above this surface.
+  filter.append(diffuse, svg('feGaussianBlur', { stdDeviation: 1.4 }),
+    svg('feColorMatrix', { type: 'luminanceToAlpha', result: 'intensity' }),
+    svg('feFlood', { 'flood-color': '#f5dfb0', 'flood-opacity': 0.6 }),
+    svg('feComposite', { in2: 'intensity', operator: 'in' }));
+  const sphere = { cx: 50, cy: 50, r: 42 };
+  const clip = svg('clipPath', { id: id + '-clip' });
+  clip.append(svg('circle', sphere));
+  defs.append(height, filter, clip);
+  const shell = svg('circle', { ...sphere, class: 'light-shell' });
+  const illuminated = svg('g', { 'clip-path': 'url(#' + id + '-clip)' });
+  illuminated.append(svg('circle', { ...sphere, fill: 'url(#' + id + '-height)', filter: 'url(#' + id + ')' }));
   const grid = svg('g', { class: 'light-meridians' });
   grid.append(
     svg('ellipse', { cx: 50, cy: 50, rx: 41, ry: 11 }),
@@ -131,15 +147,8 @@ function makeGlobe(axis) {
     const [x, y, z] = vector;
     const angle = degrees(Math.atan2(-y, x));
     globe.dataset.back = String(z < 0);
-    // The terminator is a projected great circle. Increasing z reveals more of
-    // the illuminated hemisphere; a rear light illuminates only the facing limb.
-    illuminated.setAttribute(
-      'd',
-      'M0 -42A42 42 0 0 1 0 42A' + round(42 * Math.abs(z)) + ' 42 0 0 ' + (z >= 0 ? 1 : 0) + ' 0 -42Z',
-    );
-    illuminated.setAttribute('transform', 'translate(50 50) rotate(' + round(angle) + ')');
-    glow.setAttribute('cx', round(42 * Math.hypot(x, y)));
-    glow.setAttribute('cy', '0');
+    light.setAttribute('azimuth', round(angle));
+    light.setAttribute('elevation', round(degrees(Math.atan2(z, Math.hypot(x, y)))));
     const back = z < 0;
     if (shell.previousSibling !== (back ? arrow.group : defs)) {
       diagram.replaceChildren(

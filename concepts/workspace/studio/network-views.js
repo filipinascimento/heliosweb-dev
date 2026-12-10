@@ -193,8 +193,12 @@ export function dataView(tab, ui, h, { signal } = {}) {
     ui.action('Save network…', () => ui.show('output', 'network')),
   );
   files.classList.add('network-files');
+  // Keep the saved key compatible with workspaces created when the switch lived in Inspector.
+  const editable = ui.toggle('inspector.edit', h.editing(), enabled => h.editing(enabled));
+  editable.checked = h.editing();
+  h.on('editing:changed', () => { editable.checked = h.editing(); }, { signal });
   return [
-    ui.group('', summary, files),
+    ui.group('', summary, files, ui.row('Editable network', editable)),
     ui.more(
       'Network details',
       ui.row(net.directed ? 'Mean out-degree' : 'Mean degree', mean),
@@ -450,7 +454,7 @@ function fieldValuesMatch(a, b) {
   return false;
 }
 
-function inspector(ui, h) {
+function inspector(ui, h, signal) {
   const s = h.behavior.selection.state;
   const both = s.selectedNodes.size && s.selectedEdges.size;
   const scopePicker = both
@@ -464,11 +468,8 @@ function inspector(ui, h) {
         render,
       )
     : null;
-  const body = el('div'),
-    editing = ui.toggle('inspector.edit', h.editing(), (flag) => {
-      h.editing(flag);
-      render();
-    });
+  const body = el('div');
+  h.on('editing:changed', render, { signal });
   function render() {
     const scope = scopePicker?.value || (s.selectedNodes.size ? 'node' : 'edge');
     const ids = scope === 'node' ? s.selectedNodes : s.selectedEdges;
@@ -531,7 +532,7 @@ function inspector(ui, h) {
           ? (attr.choices?.find((c) => c.id === attr.value)?.label ?? attr.value)
           : displayFieldValue(attr.value);
       let control = el('span', current);
-      if (editing.checked && attr.editable) {
+      if (h.editing() && attr.editable) {
         const choices =
           attr.type === 'category'
             ? attr.choices?.map((c) => [c.id, c.label])
@@ -590,14 +591,7 @@ function inspector(ui, h) {
     );
   }
   render();
-  return [
-    ui.group(
-      'Inspect',
-      ...(scopePicker ? [ui.row('Selection', scopePicker)] : []),
-      ui.row('Edit network', editing),
-    ),
-    body,
-  ];
+  return scopePicker ? [ui.row('Selection', scopePicker), body] : [body];
 }
 
 function styles(ui, h) {
@@ -721,8 +715,8 @@ function styles(ui, h) {
   ];
 }
 
-export function exploreView(tab, ui, h) {
-  if (tab === 'inspect') return inspector(ui, h);
+export function exploreView(tab, ui, h, { signal } = {}) {
+  if (tab === 'inspect') return inspector(ui, h, signal);
   if (tab === 'select') return selection(ui, h);
   if (tab === 'filter') return filters(ui, h);
   return styles(ui, h);

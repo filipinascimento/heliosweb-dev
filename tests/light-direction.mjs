@@ -33,6 +33,21 @@ async function exercise(viewport, mobile) {
     el.dispatchEvent(new Event('input',{bubbles:true}));
     el.dispatchEvent(new Event('change',{bubbles:true}));
   },value);
+  // At grazing incidence the diffuse term crosses zero at the center.
+  // Sample below the arrow and between grid lines on the actual control.
+  await setRange(scene.getByRole('slider',{name:'Light X slider',exact:true}),1);
+  const globeImage = await globe.screenshot();
+  const [shadow, adjacent, lit] = await page.evaluate(async base64 => {
+    const image = new Image();
+    image.src = 'data:image/png;base64,' + base64;
+    await image.decode();
+    const canvas = document.createElement('canvas');
+    canvas.width = image.width; canvas.height = image.height;
+    const ctx = canvas.getContext('2d');
+    ctx.drawImage(image,0,0);
+    return [.47,.53,.77].map(x => ctx.getImageData(Math.floor(x*image.width),Math.floor(.70*image.height),1,1).data[0]);
+  },globeImage.toString('base64'));
+  assert.ok(adjacent-shadow < 18 && lit-shadow > 30, JSON.stringify({shadow, adjacent, lit}));
   const diagonal = normalized([1,1,1]);
   await globe.press('Home');
   near(await vector(), diagonal);
