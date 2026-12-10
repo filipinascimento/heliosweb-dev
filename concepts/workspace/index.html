@@ -1,0 +1,215 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Field exchange · Helios workspace concept</title>
+    <link rel="stylesheet" href="./workspace.css" />
+    <script type="module" src="./workspace.js"></script>
+  </head>
+  <body>
+    <header>
+      <div class="identity">
+        <img src="/docs/assets/helios-mark.svg" alt="" /><b>Helios</b><i></i
+        ><button id="workspace" aria-haspopup="dialog">
+          <span id="name"></span> <span aria-hidden="true">⌄</span>
+        </button>
+      </div>
+      <nav aria-label="Workspace arrangement">
+        <button id="explore">◎ &nbsp; Explore</button
+        ><button id="table">▦ &nbsp; Table</button>
+      </nav>
+      <button id="commands" aria-haspopup="dialog" hidden>
+        ⌕ &nbsp; Commands <kbd>/</kbd>
+      </button>
+      <button id="custom" aria-haspopup="dialog">Customize</button>
+    </header>
+    <main>
+      <div class="content">
+        <section id="plot" aria-label="Interactive example graph">
+          <div class="plot-heading">
+            <div class="eyebrow">Sample network</div>
+            <h1>Field exchange</h1>
+            <span id="counts"></span>
+          </div>
+          <label class="layout-control"
+            >Layout
+            <select id="layout">
+              <option value="clusters">Clusters</option>
+              <option value="circle">Circle</option>
+            </select></label
+          >
+          <svg
+            id="network"
+            viewBox="0 0 800 490"
+            role="group"
+            aria-label="Stations joined by exchanges. Select a station to inspect it."
+          >
+            <g id="scene"></g>
+          </svg>
+          <div class="legend" id="legend" aria-label="Node color legend"></div>
+          <div class="zoom">
+            <button id="minus" aria-label="Zoom out">−</button
+            ><button id="fit" title="Reset zoom">100%</button
+            ><button id="plus" aria-label="Zoom in">+</button>
+          </div>
+        </section>
+        <section id="sheet" hidden>
+          <div class="sheet-tools">
+            <h2>Data</h2>
+            <button id="nodes">Nodes</button><button id="edges">Edges</button
+            ><button id="subset" hidden>Selected only</button
+            ><input
+              id="find"
+              aria-label="Find rows in this table"
+              placeholder="Find rows…"
+            />
+          </div>
+          <div class="scroll-table">
+            <table>
+              <thead></thead>
+              <tbody></tbody>
+            </table>
+          </div>
+        </section>
+        <div class="context">
+          <span id="selection" aria-live="polite">No selection</span
+          ><button id="rows" hidden>View selected rows</button
+          ><button id="clear" hidden>Clear</button
+          ><button id="sheetToggle">Open data sheet ↑</button>
+        </div>
+      </div>
+      <aside id="dock">
+        <div class="dock-tabs" aria-label="Workspace tools">
+          <button id="styleTab">Style</button
+          ><button id="inspectTab">Inspect</button
+          ><button id="analyzeTab">Analyze</button
+          ><button id="hideCard" aria-label="Close tool card" hidden>×</button
+          ><button class="mobile" id="closeDock" aria-label="Close tools">
+            ×
+          </button>
+        </div>
+        <section id="stylePanel">
+          <div class="eyebrow">Nodes</div>
+          <h2>Visual mappings</h2>
+          <div class="mapping">
+            <label for="color">Color by</label
+            ><select id="color">
+              <option>Habitat</option>
+              <option>Degree</option>
+              <option>Uniform</option>
+            </select>
+            <div id="palette"></div>
+          </div>
+          <div class="mapping">
+            <label for="size">Size by</label
+            ><select id="size">
+              <option>Degree</option>
+              <option>Uniform</option>
+            </select>
+            <div class="sizes" aria-hidden="true">
+              <i></i><i></i><i></i><i></i><i></i>
+            </div>
+          </div>
+          <div class="mapping">
+            <label for="labels">Labels</label
+            ><select id="labels">
+              <option>Hub names</option>
+              <option>Selected</option>
+              <option>Off</option>
+            </select>
+          </div>
+          <details>
+            <summary>Advanced mapping</summary>
+            <label for="scale"
+              >Node scale <output id="scaleValue"></output></label
+            ><input
+              type="range"
+              min="0.65"
+              max="1.65"
+              step=".05"
+              id="scale"
+            /><label for="opacity">Node opacity</label
+            ><input type="range" min=".3" max="1" step=".05" id="opacity" />
+          </details>
+        </section>
+        <section id="inspectPanel" hidden>
+          <div class="eyebrow">Selection</div>
+          <h2>Inspector</h2>
+          <div id="attributes"></div>
+        </section>
+        <section id="analyzePanel" hidden>
+          <div class="eyebrow">Network</div>
+          <h2>Degree summary</h2>
+          <label for="scope">Calculate for</label
+          ><select id="scope">
+            <option>Whole graph</option>
+            <option>Selected nodes</option>
+          </select>
+          <div id="summary"></div>
+        </section>
+      </aside>
+    </main>
+    <footer>
+      <span><i></i> <span id="saved">Local workspace</span></span
+      ><span class="desktop">Workspace concept</span
+      ><button class="mobile" id="tools">Style &amp; tools</button>
+    </footer>
+    <dialog id="picker">
+      <form method="dialog">
+        <button aria-label="Close workspaces">×</button>
+      </form>
+      <div class="eyebrow">On this device</div>
+      <h2>Workspaces</h2>
+      <div id="list"></div>
+      <form id="copyForm">
+        <label for="newName">New copy of this workspace</label
+        ><input
+          id="newName"
+          required
+          maxlength="45"
+          placeholder="Workspace name"
+        /><button class="primary">Create copy</button>
+      </form>
+      <p>
+        These concept workspaces use the sample network. Changes are saved in
+        this browser.
+      </p>
+    </dialog>
+    <dialog id="preferences">
+      <form method="dialog">
+        <button aria-label="Close customization">×</button>
+      </form>
+      <div class="eyebrow">This workspace</div>
+      <h2>Customize the view</h2>
+      <label for="arrangement">Arrangement</label
+      ><select id="arrangement">
+        <option value="explore">Explore</option>
+        <option value="table">Table</option>
+        <option value="focus">Focus canvas</option></select
+      ><label><input id="showKey" type="checkbox" /> Show graph legend</label
+      ><label
+        ><input id="showAnalyze" type="checkbox" /> Include Analyze in
+        tools</label
+      >
+      <p>Explore and Table share the same mappings and selection.</p>
+      <a
+        href="https://github.com/filipinascimento/heliosweb-dev/blob/main/concepts/workspace/plan.md"
+        >Read the design plan</a
+      >
+    </dialog>
+    <dialog id="paletteDialog">
+      <form method="dialog">
+        <button aria-label="Close commands">×</button>
+      </form>
+      <h2>Commands</h2>
+      <input
+        id="query"
+        type="search"
+        aria-label="Find a command"
+        placeholder="Find a command…"
+      />
+      <div id="matches"></div>
+    </dialog>
+  </body>
+</html>

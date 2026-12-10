@@ -27,6 +27,7 @@ for name, checkout in repos.items():
 
 stage_example_assets()
 write_app_route()
+shutil.copytree(ROOT / "concepts" / "workspace", SITE / "concepts" / "workspace", dirs_exist_ok=True)
 assets = SITE / "docs" / "assets"
 shutil.copytree(VENDOR_DIR, assets / "vendor" / "helios", dirs_exist_ok=True)
 shutil.copy2(WEBSITE / "docs" / "assets" / "helios-mark.svg", assets)

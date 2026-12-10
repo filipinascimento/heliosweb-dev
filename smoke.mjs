@@ -28,6 +28,11 @@ try {
   assert.ok(status.edgeCount > 0);
   assert.equal(status.selectionPanel, true);
   assert.equal(status.nativeTopology, true);
+  await page.goto(new URL('/concepts/workspace/', origin).href);
+  await page.getByRole('button', { name: 'Reed Inlet', exact: true }).click();
+  assert.equal(await page.locator('#selection').textContent(), '1 node selected');
+  await page.locator('#rows').click();
+  assert.equal(await page.locator('tbody tr').count(), 1);
   assert.deepEqual(errors, []);
   console.log(JSON.stringify({ renderer: status.renderer, nodes: status.nodeCount, edges: status.edgeCount }));
 } finally {
