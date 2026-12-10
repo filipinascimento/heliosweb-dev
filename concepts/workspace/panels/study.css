@@ -366,3 +366,44 @@ body {
   border-radius: 5px;
   background: #111a1f;
 }
+.doc-list {
+  display: grid;
+  gap: 5px;
+  margin-bottom: 8px;
+  max-height: 35vh;
+  overflow: auto;
+}
+.doc-list button {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  background: transparent;
+  border: 1px solid #354650;
+}
+.doc-list button[aria-pressed='true'] {
+  background: #223740;
+  border-color: #668d9d;
+}
+.doc-icon {
+  display: grid;
+  grid-template-columns: repeat(3, 5px);
+  gap: 2px;
+  align-content: center;
+  padding: 5px;
+  border: 1px solid #57717d;
+  border-radius: 4px;
+}
+.doc-icon .dot {
+  width: 5px;
+  height: 5px;
+  margin: 0;
+}
+.doc-caption {
+  display: grid;
+}
+.doc-caption small {
+  font-size: 11px;
+}
+.doc-list ~ .module-note {
+  margin: 5px 0;
+}

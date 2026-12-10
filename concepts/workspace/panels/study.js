@@ -8,6 +8,7 @@ import {
   distribution,
   importStudy,
   analysisStudy,
+  documentStudy,
 } from './modules.js';
 
 const $ = (id) => document.getElementById(id);
@@ -19,6 +20,7 @@ const names = {
 };
 const groups = {
   Workspace: {
+    documents: 'Workspace documents',
     summary: 'Mapping summary',
     connections: 'Mapping connections',
     sheet: 'Topic sheet',
@@ -146,6 +148,7 @@ function ensure(key) {
   const open = (k) => show(k, compact() ? 'free' : 'right');
   let view;
   if (key === 'distribution') view = distribution(h, network, sample);
+  else if (key === 'documents') view = documentStudy(sample);
   else if (key === 'analysis') view = analysisStudy();
   else if (key === 'importPreview') view = importStudy();
   else
@@ -252,6 +255,12 @@ function catalog() {
 }
 function arrangements() {
   const list = dialog('Research topics · Workspace');
+  list.append(
+    action('Workspace documents', () => {
+      close();
+      show('documents', compact() ? 'free' : 'left');
+    }),
+  );
   for (const [id, label] of Object.entries(names)) {
     list.append(
       action(label, () => {

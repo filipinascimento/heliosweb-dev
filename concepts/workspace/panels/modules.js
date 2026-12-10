@@ -302,3 +302,66 @@ export function analysisStudy() {
   );
   return { body, refresh() {} };
 }
+
+// The document picker is a UI study. Its working copies live only in this panel.
+export function documentStudy(sample) {
+  const body = make('section', null, 'study');
+  const list = make('div', null, 'doc-list');
+  const name = make('input');
+  name.setAttribute('aria-label', 'Workspace name');
+  const meta = make('small', null, 'module-note');
+  const docs = [
+    { title: 'Research topics', state: 'Saved' },
+    { title: 'Research topics', state: 'Recovered draft' },
+  ];
+  let current = 0;
+  function draw() {
+    list.replaceChildren();
+    docs.forEach((doc, i) => {
+      const b = action('', () => {
+        current = i;
+        draw();
+      });
+      b.setAttribute('aria-pressed', String(i === current));
+      const glyph = make('span', null, 'doc-icon');
+      glyph.setAttribute('aria-hidden', 'true');
+      for (const field of sample.groups) {
+        const dot = make('i', null, 'dot');
+        dot.style.setProperty('--dot', field.color);
+        glyph.append(dot);
+      }
+      const caption = make('span', null, 'doc-caption');
+      caption.append(make('strong', doc.title), make('small', doc.state));
+      b.append(glyph, caption);
+      list.append(b);
+    });
+    name.value = docs[current].title;
+    meta.textContent =
+      sample.nodes.length + ' nodes · ' + sample.edges.length + ' edges';
+  }
+  name.onchange = () => {
+    const title = name.value.trim();
+    if (title) docs[current].title = title;
+    draw();
+  };
+  const edit = make('label', null, 'summary-row');
+  edit.append(make('span', 'Name'), name);
+  const copy = action('Duplicate', () => {
+    docs.push({ title: docs[current].title + ' copy', state: 'Working copy' });
+    current = docs.length - 1;
+    draw();
+  });
+  body.append(
+    list,
+    edit,
+    meta,
+    copy,
+    make(
+      'small',
+      'Document preview · changes last until reload',
+      'module-note',
+    ),
+  );
+  draw();
+  return { body, refresh() {} };
+}
