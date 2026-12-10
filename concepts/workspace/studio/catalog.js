@@ -58,7 +58,7 @@ export const catalog = {
   scene: {
     name: 'Scene & effects',
     group: 'View',
-    tabs: { canvas: 'Canvas', effects: 'Lighting', advanced: 'Rendering' },
+    tabs: { canvas: 'Scene', advanced: 'Rendering' },
   },
   output: {
     name: 'Export',
@@ -66,7 +66,17 @@ export const catalog = {
     tabs: { figure: 'Figure', network: 'Network', workspace: 'Workspace' },
   },
 };
+// Each detachable view has one owner. A workspace can move it without duplicating controls or state.
+export const sections = {
+  shading: { name: 'Shading', owner: 'scene', tab: 'canvas' },
+  occlusion: { name: 'Ambient occlusion', owner: 'scene', tab: 'canvas' },
+  camera: { name: 'Camera', owner: 'motion', tab: 'camera' },
+  filters: { name: 'Filters', owner: 'explore', tab: 'filter' },
+  legends: { name: 'Legends', owner: 'style', tab: 'legends' },
+};
 const paths = {
+  detach: 'M13 4h7v7 M20 4l-10 10 M9 5H4v15h15v-5',
+  pin: 'M8 3h8l-1 6 3 4v2H6v-2l3-4z M12 15v6',
   workspace: 'M3 6h7l2 2h9v12H3z M4 3h6l2 2h7',
   data: 'M3 5c0-3 18-3 18 0s-18 3-18 0v13c0 4 18 4 18 0V5M3 11c0 4 18 4 18 0',
   explore: 'M4 4l4 16 3-7 7-3z M16 17l4 4',

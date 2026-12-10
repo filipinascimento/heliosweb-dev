@@ -4,7 +4,7 @@ const label = (row) =>
   row.querySelector('.helios-ui-label__title')?.textContent || '';
 const blocks = (root) =>
   [...root.querySelectorAll('.helios-ui-subpanel')].filter(
-    (b) => !b.parentElement.closest('.helios-ui-subpanel'),
+    (b) => !root.contains(b.parentElement.closest('.helios-ui-subpanel')),
   );
 const blockTitle = (b) =>
   b.querySelector('.helios-ui-subpanel__label').textContent;
@@ -17,6 +17,18 @@ function tier(root, common, caption) {
   controls.append(root, fold(caption, ...extra));
   return controls;
 }
+// Move the native controls with their existing bindings. Opening a palette never enables an effect.
+function effectGroup(panel, name, common, moreLabel) {
+  const section = el('section', null, 'effect-group');
+  const head = el('div', null, 'effect-heading');
+  head.append(el('h3', name), panel.querySelector('.helios-ui-subpanel__header-controls'));
+  const rows = [...panel.querySelectorAll('.helios-ui-row')];
+  const advanced = rows.filter(row => !common.includes(label(row)));
+  section.append(head, ...rows.filter(row => common.includes(label(row))));
+  if (advanced.length) section.append(fold(moreLabel, ...advanced));
+  return section;
+}
+
 export function nativeViews(h, ui) {
   const raw = {},
     readers = new Map();
@@ -58,6 +70,12 @@ export function nativeViews(h, ui) {
   const objects = Object.fromEntries(
     blocks(appearance).map((b) => [blockTitle(b), b]),
   );
+  const sceneControls = [title('Canvas'), mainScene,
+    effectGroup(objects.Shaded, 'Shading', ['Light Direction', 'Light Color', 'Diffuse'], 'Material & targets')];
+  if (objects['Ambient Occlusion']) {
+    sceneControls.push(effectGroup(objects['Ambient Occlusion'], 'Ambient occlusion',
+      ['Strength', 'Radius', 'Quality'], 'Sampling & targets'));
+  }
   const geometry = (name) =>
     objects[name].querySelector('.helios-ui-subpanel__body').firstElementChild;
   const nodes = geometry('Nodes'),
@@ -109,6 +127,7 @@ export function nativeViews(h, ui) {
   ];
   modeButtons[0].parentElement.hidden = true;
   const mapTypes = { nodes: 'node', edges: 'edge', labels: 'label' };
+  const activeChannel = new Map();
   function mapPage(key) {
     modeButtons
       .find((b) => b.getAttribute('aria-label')?.toLowerCase() === key)
@@ -126,9 +145,11 @@ export function nativeViews(h, ui) {
       editor.remove();
       if (opened === channel) {
         opened = null;
+        activeChannel.set(key, null);
         return;
       }
       opened = channel;
+      activeChannel.set(key, channel);
       channelPick.value = channel;
       channelPick.dispatchEvent(new Event('change'));
       const { row } = channels.get(channel);
@@ -154,6 +175,8 @@ export function nativeViews(h, ui) {
       }
     }
     draw();
+    const initial = activeChannel.has(key) ? activeChannel.get(key) : channels.keys().next().value;
+    if (channels.has(initial)) edit(initial);
     readers.set('mapping', draw);
     readers.set('editColor', () => {
       if (opened !== 'color') edit('color');
@@ -207,6 +230,28 @@ export function nativeViews(h, ui) {
     const b = section.querySelector('.helios-ui-subpanel__header');
     if (b.getAttribute('aria-expanded') === 'false') b.click();
   }
+  for (const [root, names] of [
+    [bodies.camera, ['Auto Fit', 'Animation']],
+    [emphasis, ['Interaction', 'Selected']],
+    [bodies.selection, ['Selectors']],
+  ]) {
+    for (const block of blocks(root)) if (names.includes(blockTitle(block))) openMetric(block);
+  }
+  // A method selector lets the user compare algorithms without hunting through closed panels.
+  const methodPicker = el('select', null, 'field');
+  methodPicker.setAttribute('aria-label', 'Measure');
+  const methods = metrics.filter(block => !['Communities (Leiden)', 'Dimensionality'].includes(blockTitle(block)));
+  for (const block of methods) methodPicker.append(new Option(blockTitle(block), blockTitle(block)));
+  const methodView = el('div', null, 'method-view');
+  const measureLabel = el('label', 'Measure');
+  measureLabel.append(methodPicker);
+  function showMethod() {
+    const block = methods.find(item => blockTitle(item) === methodPicker.value);
+    openMetric(block);
+    methodView.replaceChildren(measureLabel, block);
+  }
+  methodPicker.onchange = showMethod;
+  showMethod();
   for (const row of dataTabs.figure.querySelectorAll('.helios-ui-row')) {
     if (label(row) === 'Custom') row.classList.add('custom-figure-size');
   }
@@ -226,8 +271,14 @@ export function nativeViews(h, ui) {
     const content = module.querySelector('.module-content');
     const dockedSide = ['left', 'right'].includes(module.dataset.dock);
     figureOptions.open = matchMedia('(min-width: 801px)').matches && dockedSide;
-    if (figureOptions.open && content.scrollHeight > module.clientHeight -
-        module.querySelector('.module-head').offsetHeight - module.querySelector('.tabs').offsetHeight - 48)
+    if (!figureOptions.open) return;
+    const dock = module.parentElement;
+    const occupied = [...dock.children].filter(el => el !== module)
+      .reduce((height, el) => height + el.offsetHeight + 6, 0);
+    const budget = parseFloat(getComputedStyle(dock).maxHeight);
+    const available = Number.isFinite(budget) ? budget : innerHeight - 16;
+    if (content.scrollHeight + module.querySelector('.module-head').offsetHeight +
+        module.querySelector('.tabs').offsetHeight + occupied + 4 > available)
       figureOptions.open = false;
   }
   function view(key, tab) {
@@ -256,13 +307,13 @@ export function nativeViews(h, ui) {
       ];
     if (key === 'scene')
       return {
-        canvas: [mainScene],
-        effects: [objects.Shaded, objects['Ambient Occlusion']].filter(Boolean),
+        canvas: sceneControls,
         advanced: [advancedScene],
         debug: [bodies.debug],
       }[tab];
     if (key === 'motion') return [tab === 'layout' ? layout : bodies.camera];
     if (key === 'analyze') {
+      if (tab === 'metrics') return [methodView];
       const chosen = metrics.filter((b) =>
         tab === 'community'
           ? blockTitle(b).includes('Leiden')
@@ -282,8 +333,12 @@ export function nativeViews(h, ui) {
     }
     return [];
   }
+  const parts = new Map([
+    ['shading', sceneControls[2]], ['camera', bodies.camera], ['filters', bodies.filter], ['legends', legends],
+  ]);
+  if (objects['Ambient Occlusion']) parts.set('occlusion', sceneControls[3]);
   return {
-    view,
+    parts, view,
     debug: bodies.debug,
     editColor: () => readers.get('editColor')?.(),
     leave(key, tab) {

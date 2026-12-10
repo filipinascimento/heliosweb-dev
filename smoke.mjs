@@ -94,6 +94,42 @@ try {
   const png = await readFile(await download.path());
   const dimensions = [png.readUInt32BE(16), png.readUInt32BE(20)].join('×');
   assert.equal(await figure.locator('.helios-ui-figure-preview__status').textContent(), dimensions);
+  // A change of content must never relocate a user's workspace.
+  await nav.getByRole('button', { name: 'Workspace', exact: true }).click();
+  const workspace = page.locator('.module[data-key=workspace]');
+  await workspace.getByRole('button', { name: 'Arrange Workspace' }).click();
+  await page.getByRole('button', { name: 'Attach left' }).click();
+  const anchor = await workspace.boundingBox();
+  for (const name of ['Documents', 'History', 'Contents']) {
+    await workspace.getByRole('tab', { name, exact: true }).click();
+    const box = await workspace.boundingBox();
+    assert.deepEqual([box.x, box.y, box.width], [anchor.x, anchor.y, anchor.width]);
+  }
+  await workspace.getByRole('button', { name: 'Close Workspace' }).click();
+  await nav.getByRole('button', { name: 'Scene & effects' }).click();
+  const scene = page.locator('.module[data-key=scene]');
+  for (const name of ['Light Direction', 'Diffuse', 'Radius', 'Strength']) {
+    assert.ok(await scene.getByText(name, {exact:true}).first().isVisible());
+  }
+  const freeCanvas = await scene.evaluate(el => {
+    const box = el.getBoundingClientRect();
+    return !!document.elementFromPoint(box.x + box.width / 2, box.bottom + 12)?.closest('#graph');
+  });
+  assert.ok(freeCanvas, 'The graph beneath a short panel should receive pointer events');
+  const detach = scene.getByRole('button', {name:'Open Shading as a separate panel'});
+  const control = await scene.locator('[data-section=shading] input').first().elementHandle();
+  await detach.click();
+  const detached = page.locator('#left [data-key=shading]');
+  assert.ok(await detached.isVisible());
+  assert.ok(await control.evaluate(el => !!el.closest('[data-key=shading]')));
+  await detached.getByRole('button', {name:'Close Shading'}).click();
+  assert.ok(await control.evaluate(el => !!el.closest('[data-key=scene]')));
+  await page.locator('#save').click();
+  await page.getByRole('status').filter({hasText:'Saved workspace'}).waitFor();
+  await page.reload();
+  await page.waitForSelector('body[data-ready]');
+  await nav.getByRole('button', {name:'Workspace', exact:true}).click();
+  assert.ok(await page.locator('#left [data-key=workspace]').isVisible());
   assert.deepEqual(errors, []);
   console.log(JSON.stringify({ renderer: status.renderer, nodes: status.nodeCount, edges: status.edgeCount }));
 } finally {

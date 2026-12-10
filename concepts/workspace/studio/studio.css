@@ -655,27 +655,19 @@ hr.navgroup { border: 0; border-top: 1px solid var(--rule); margin: 4px 8px; }
 .channel-editor div:has(> .helios-ui-ellipsis[title]) > :last-child { white-space:nowrap; }
 #notice { position:absolute; z-index:6; white-space:nowrap; max-width:95%; overflow:hidden; text-overflow:ellipsis; pointer-events:none; }
 @media(min-width:801px) {
-  #studio { display:grid; grid-template-columns:auto auto minmax(0,1fr) auto; grid-template-rows:minmax(0,1fr) auto; }
-  #library { grid-area:1/1/3/2; }
-  #left { grid-area:1/2; }
-  #canvas-area { grid-area:1/3; }
-  #right { grid-area:1/4; }
-  #bottom { grid-area:2/2/3/-1; flex-direction:row; max-height:40dvh; }
-  #bottom > .module { flex:1; width:auto !important; min-height:0; }
-  #bottom .module-content { padding:5px 9px; }
-  #bottom > [data-key=workspace][data-tab=contents] { display:grid; grid-template-columns:auto 1fr; grid-template-rows:auto auto; }
-  #bottom > [data-key=workspace][data-tab=contents] .module-head { grid-area:1/1; }
-  #bottom > [data-key=workspace][data-tab=contents] .tabs { align-items:center; grid-area:1/2; border:0; }
-  #bottom > [data-key=workspace][data-tab=contents] .module-content { grid-area:2/1/3/-1; border-top:1px solid var(--rule); }
-  #bottom > [data-key=workspace][data-tab=contents] .toolbody { display:flex !important; flex-wrap:wrap; align-items:stretch; gap:0; }
-  #bottom .identity { flex:1 1 170px; padding:1px 10px 1px 0; }
-  #bottom .identity .doc-line { gap:5px; justify-content:flex-start; }
-  #bottom .numbers { margin:0; }
-  #bottom .numbers button { border:0; padding:0; margin-right:5px; font-size:11px; }
-  #bottom .contents-link { flex:1 1 100px; width:auto; border:0; border-left:1px solid var(--rule); padding:3px 8px; }
-  #bottom .contents-link div { display:grid; gap:0; }
-  #bottom .contents-link small { text-align:left; }
-  .dock:has(> .module:nth-child(2)) > .module { flex:0 1 auto; max-height:85%; }
+  #studio { display:grid; grid-template-columns:auto minmax(0,1fr); grid-template-rows:minmax(0,1fr); }
+  #library { grid-area:1/1; }
+  #canvas-area, .dock { grid-area:1/2; min-height:0; }
+  .dock { z-index:3; align-self:start; width:max-content; max-width:calc(100% - 16px);
+    gap:6px; margin:8px; max-height:calc(100% - var(--bottom-space,0px) - 16px);
+    background:transparent; pointer-events:none; }
+  .dock > .module { flex:0 0 auto; min-height:0; pointer-events:auto;
+    border:1px solid #495256; border-radius:7px; }
+  .dock .module-content { max-height:calc(100dvh - var(--bottom-space,0px) - 90px); }
+  #left { justify-self:start; align-items:flex-start; }
+  #right { justify-self:end; align-items:flex-end; }
+  #bottom { align-self:end; justify-self:start; flex-direction:row; align-items:flex-end; max-height:42dvh; }
+  #bottom .module-content { max-height:calc(42dvh - 68px); }
 }
 @media(max-width:800px) {
   #library, .nav-expanded #library { position:static; display:flex; flex:none; order:3; width:100%; max-height:none; overflow:visible; padding:0 2px; border:0; border-radius:0; border-top:1px solid var(--rule); box-shadow:none; }
@@ -710,3 +702,23 @@ hr.navgroup { border: 0; border-top: 1px solid var(--rule); margin: 4px 8px; }
   --helios-ui-control-border:#435c66;
   --helios-ui-accent-hover:#35a8d9;
 }
+
+.module-head .pin { margin-left:auto; }
+.module-head .place { margin-left:0; }
+.pin[aria-pressed=true] { color:var(--accent); background:#463a30; }
+.module-head .pin svg { width:15px; height:15px; display:block; }
+.effect-group { margin-top:11px; border-top:1px solid var(--rule); padding-top:6px; }
+.effect-heading { display:flex; align-items:center; justify-content:space-between; margin:0 0 5px; }
+.effect-heading h3 { margin:0; font-size:13px; font-weight:600; letter-spacing:0; }
+.effect-group .fold { margin:4px 0 0; padding:4px 0 0; border:0; }
+.effect-group .helios-ui-label { text-align:left; justify-content:flex-start; }
+.method-view > label { display:flex; align-items:center; gap:10px; margin-bottom:6px; }
+@media(max-width:800px) { .module-head .pin {margin-left:0;} }
+.effect-heading h3 { margin-right:auto; }
+.effect-heading { gap:6px; }
+.effect-heading .detach { color:var(--muted); padding:3px; border-radius:3px; }
+.effect-heading .detach svg { width:13px; height:13px; display:block; }
+.module:is([data-key=shading],[data-key=occlusion]) .effect-group { margin:0; padding:0; border:0; }
+.module:is([data-key=shading],[data-key=occlusion]) .effect-heading .detach { display:none; }
+
+.module[data-key=scene] .helios-ui-row .helios-ui-label { justify-content:flex-start; text-align:left; }

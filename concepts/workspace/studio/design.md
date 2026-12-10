@@ -2,9 +2,11 @@
 
 [Open the full mockup](https://dev.heliosweb.io/concepts/workspace/studio/) · [Interface audit](./interface-audit.md)
 
-The workspace opens with a shallow Contents panel below the network. Its name, node and edge counts, color source, selection and filters open the corresponding editors. The graph has its own viewport above the panel. On desktop an expandable 61 px rail gives each tool an icon and a short label. A side mark identifies an open tool while the highlight identifies the active one.
+The graph fills the surface beside the navigation rail. Contents opens at its upper right. Switching Workspace tabs keeps the same corner and width. A short panel ends at its last control, so the graph below it remains available for picking and panning.
 
-Panels can attach left, right or below the graph, stack, or float. Drag the title or use its placement menu. A phone shows one active panel and a persistent tool strip. Its height control cycles between a compact view, an expanded view and the title alone. Each tool has a direct link, for example [Edge appearance](https://dev.heliosweb.io/concepts/workspace/studio/?tool=style&tab=edges).
+Each panel has a pin, a placement menu and a close button. Opening another tool replaces an unpinned panel. A pinned panel stays put. Users can stack panels left, right or along the bottom, resize them, reorder a stack, or drag a panel by its title to float it. The workspace stores each tool’s last placement and tab, including closed tools. A phone shows one focused sheet and a persistent tool strip.
+
+Camera, Filters, Legends, Shading and Ambient occlusion can open independently. Move one through its owner's placement menu, or use the arrow beside either lighting effect. The detached panel contains the same live controls. Close it to return those controls to their original group. The [Scene view](https://dev.heliosweb.io/concepts/workspace/studio/?tool=scene) puts canvas settings, lighting direction, diffuse intensity and occlusion controls together. Material parameters and sampling details open locally.
 
 ## Where controls live
 
@@ -34,7 +36,9 @@ Fable 5.2 reviewed the feature inventory after we inspected the running apps and
 Three further screen reviews with Fable 5.2 informed the implemented revisions.
 
 1. The first desktop review identified the duplicate channel picker, full-height empty Workspace column, and a mismatch between the example's categorical sort order and its legend. The revision introduced the labeled rail, one inline editor per active channel, and a consistent palette order for the sample.
-2. The second review found that a floating Contents card covered the example graph and that disabled Custom fields displayed a stale size beside the Window preset. Contents now uses the bottom dock. Custom dimensions appear when applicable. Phone users switch tools directly along the bottom.
+2. The second review found that a floating Contents card covered the example graph and that disabled Custom fields displayed a stale size beside the Window preset. That iteration used the bottom dock for Contents. Custom dimensions appear when applicable. Phone users switch tools directly along the bottom.
 3. The third review examined the graph between two attached tools. The sample now uses full graph coverage with Helios's existing automatic camera fit. Manual navigation releases fit through the native controls. Export opens its additional settings if the side panel has room and honors a subsequent manual toggle.
+
+In the latest review, the screenshot exposed two problems with that iteration. Workspace tabs overrode the user's dock and a short tab consumed a full-height strip. The revised prototype gives placement to the user, sizes palettes to their controls, and shows related settings together with only secondary parameters behind disclosure. These choices follow [GNOME's guidance on spatial stability and progressive disclosure](https://developer.gnome.org/hig/principles.html), [Nielsen Norman Group's guidance on accordions](https://www.nngroup.com/articles/accordions-complex-content/), and the [panel placement and recovery patterns in VS Code](https://code.visualstudio.com/docs/configure/custom-layout).
 
 A review path: open **Workspace → Import**, create a workspace from the paired sample tables, find **Station** in **Network data → Nodes**, select its row, and inspect it. In **Analyze → Communities**, run Leiden and follow its output into **Appearance → Nodes**. Pin that panel to the left. Open **Export → Figure** on the right. Save, duplicate or download the workspace and reopen it.

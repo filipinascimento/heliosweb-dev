@@ -1,6 +1,6 @@
 import { HeliosUI } from '/docs/assets/vendor/helios/helios-web.es.js';
 import { createGraph, emptyGraph } from './graph.js';
-import { catalog, icon, el, button, fold } from './catalog.js';
+import { catalog, sections, icon, el, button, fold } from './catalog.js';
 import { nativeViews } from './native.js';
 import { tables, generator } from './import.js';
 import { createLibrary } from './workspaces.js';
@@ -14,6 +14,8 @@ let h,
   draftTimer,
   transition = false,
   ready = false;
+const specs = { ...catalog };
+const placements = new Map();
 const panels = new Map(),
   nav = new Map();
 function notice(message) {
@@ -100,40 +102,34 @@ function scheduleDraft() {
     if (!transition) run(() => library.draft())();
   }, 1500);
 }
+function panelState(p) {
+  return {
+    key: p.key, tab: p.tab, dock: p.dock, pinned: p.pinned, width: p.width,
+    x: p.x, y: p.y,
+  };
+}
 function arrangeSnapshot() {
   return {
     focus: focusKey,
     navExpanded: document.body.classList.contains('nav-expanded'),
-    panels: [
-      ...document.querySelectorAll(
-        '#left>.module,#right>.module,#bottom>.module,#floats>.module',
-      ),
-    ].map((e) => {
-      const p = panels.get(e.dataset.key);
-      return {
-        key: p.key,
-        tab: p.tab,
-        dock: p.dock,
-        pinned: p.pinned,
-        x: e.offsetLeft,
-        y: e.offsetTop,
-        width: p.width,
-      };
-    }),
+    placements: [...placements.values()],
+    panels: [...document.querySelectorAll('.dock > .module, #floats > .module')]
+      .map((box) => panelState(panels.get(box.dataset.key))),
   };
 }
 function restore(a) {
-  if (!a?.panels) return;
+  if (!Array.isArray(a?.panels)) return;
   for (const p of [...panels.values()]) hide(p.key);
+  placements.clear();
   setNavExpanded(a.navExpanded === true);
-  for (const item of a.panels) {
-    if (!catalog[item.key]) continue;
-    const p = openPanel(item.key, item.tab);
-    p.pinned = item.pinned === true;
-    p.width = Math.max(240, Math.min(650, item.width || 332));
-    place(p, item.dock || 'right', item.x, item.y);
+  for (const item of [...(a.placements || []), ...a.panels]) {
+    if (Object.hasOwn(specs, item.key)) placements.set(item.key, item);
   }
-  focus(a.focus || 'workspace');
+  for (const item of a.panels) {
+    if (Object.hasOwn(specs, item.key)) openPanel(item.key, item.tab);
+  }
+  for (const key of panels.keys()) if (sections[key]) refreshOwner(key);
+  focus(panels.has(a.focus) ? a.focus : [...panels.keys()].at(-1));
 }
 function focus(key) {
   focusKey = key;
@@ -148,9 +144,16 @@ function focus(key) {
 function hide(key) {
   const p = panels.get(key);
   if (!p) return;
+  placements.set(key, panelState(p));
   native.leave(key, p.tab);
   p.box.remove();
   panels.delete(key);
+  if (sections[key]) refreshOwner(key);
+}
+function setPinned(p, value) {
+  p.pinned = value;
+  p.pin.setAttribute('aria-pressed', String(value));
+  p.pin.title = value ? 'Unpin panel' : 'Keep panel open';
 }
 function place(p, dock, x, y) {
   p.dock = ['left', 'right', 'bottom', 'float'].includes(dock) ? dock : 'right';
@@ -158,8 +161,9 @@ function place(p, dock, x, y) {
   p.box.dataset.dock = p.dock;
   const host = $(p.dock === 'float' ? 'floats' : p.dock);
   host.append(p.box);
-  p.box.style.width =
-    innerWidth < 801 && p.dock !== 'float' ? '100%' : p.width + 'px';
+  p.box.style.width = p.width + 'px';
+  p.x = x;
+  p.y = y;
   p.box.style.left =
     p.dock === 'float'
       ? Math.max(
@@ -175,8 +179,26 @@ function place(p, dock, x, y) {
       ? Math.max(0, Math.min(innerHeight - 80, y ?? 80)) + 'px'
       : '';
 }
+function refreshOwner(key) {
+  const part = sections[key];
+  const owner = panels.get(part.owner);
+  if (owner?.tab === part.tab) paint(owner, owner.tab);
+}
+function detach(key) {
+  const part = sections[key];
+  const owner = panels.get(part.owner);
+  const wasOpen = panels.has(key);
+  const p = openPanel(key);
+  if (!wasOpen && !placements.has(key)) {
+    place(p, owner?.dock === 'left' ? 'right' : 'left');
+  }
+  setPinned(p, true);
+  refreshOwner(key);
+  focus(key);
+  scheduleDraft();
+}
 function placement(p) {
-  const body = dialog(catalog[p.key].name);
+  const body = dialog(specs[p.key].name);
   for (const [dest, name] of [
     ['left', 'Attach left'],
     ['right', 'Attach right'],
@@ -186,14 +208,14 @@ function placement(p) {
     body.append(
       row(name, p.dock === dest ? 'Current' : '', () => {
         place(p, dest);
-        p.pinned = true;
+        setPinned(p, true);
         close();
         scheduleDraft();
       }),
     );
   body.append(
     row(p.pinned ? 'Unpin panel' : 'Keep panel open', '', () => {
-      p.pinned = !p.pinned;
+      setPinned(p, !p.pinned);
       close();
       scheduleDraft();
     }),
@@ -210,6 +232,32 @@ function placement(p) {
     scheduleDraft();
   };
   body.append(heading('Width'), size);
+  const siblings = [...p.box.parentElement.children];
+  if (p.dock !== 'float' && siblings.length > 1) {
+    const order = (earlier) => {
+      const neighbor = earlier ? p.box.previousElementSibling : p.box.nextElementSibling;
+      if (neighbor) earlier ? neighbor.before(p.box) : neighbor.after(p.box);
+      close();
+      scheduleDraft();
+    };
+    const prev = button('Earlier', () => order(true));
+    const next = button('Later', () => order(false));
+    prev.disabled = !p.box.previousElementSibling;
+    next.disabled = !p.box.nextElementSibling;
+    body.append(heading('Stack order'), actions(prev, next));
+  }
+  if (sections[p.key]) {
+    const {owner, tab} = sections[p.key];
+    body.append(row('Return to ' + catalog[owner].name, '', () => {
+      close(); hide(p.key); show(owner, tab);
+    }));
+  } else {
+    const parts = [...native.parts.keys()].filter(id => sections[id].owner === p.key);
+    if (parts.length) body.append(heading('Open as separate panel'));
+    for (const id of parts) body.append(row(sections[id].name, panels.has(id) ? 'Open' : '↗', () => {
+      close(); detach(id);
+    }));
+  }
 }
 function dragging(p, header) {
   header.onpointerdown = (e) => {
@@ -236,11 +284,13 @@ function dragging(p, header) {
       document.removeEventListener('pointerup', end);
       document.removeEventListener('pointercancel', end);
       if (!moved) return;
-      const left = $('canvas-area').getBoundingClientRect().left;
+      p.x = p.box.offsetLeft;
+      p.y = p.box.offsetTop;
+      const left = $('library').getBoundingClientRect().right;
       if (ev.clientY > innerHeight - 45) place(p, 'bottom');
       else if (ev.clientX < left + 45) place(p, 'left');
       else if (ev.clientX > innerWidth - 45) place(p, 'right');
-      p.pinned = true;
+      setPinned(p, true);
       scheduleDraft();
     };
     document.addEventListener('pointermove', move);
@@ -249,7 +299,7 @@ function dragging(p, header) {
   };
 }
 function openPanel(key, tab) {
-  const spec = catalog[key];
+  const spec = specs[key];
   let p = panels.get(key);
   if (!p) {
     const box = el('section', null, 'module'),
@@ -257,7 +307,13 @@ function openPanel(key, tab) {
       tabs = el('div', null, 'tabs'),
       content = el('div', null, 'module-content'),
       body = el('div', null, 'toolbody helios-ui');
-    p = { key, box, tabs, body, width: 332, pinned: false, tab: null };
+    const saved = placements.get(key);
+    p = { key, box, tabs, body, width: Math.max(240, Math.min(650, saved?.width || 332)), pinned: false, tab: null };
+    const pin = button('', () => { setPinned(p, !p.pinned); scheduleDraft(); }, 'pin');
+    pin.append(icon('pin'));
+    pin.setAttribute('aria-label', 'Keep ' + spec.name + ' open');
+    p.pin = pin;
+    setPinned(p, saved?.pinned === true);
     panels.set(key, p);
     box.dataset.key = key;
     tabs.setAttribute('role', 'tablist');
@@ -285,10 +341,11 @@ function openPanel(key, tab) {
     }, 'sheet-size');
     sizeSheet.title = 'Change sheet height';
     sizeSheet.setAttribute('aria-label', 'Change sheet height');
-    header.append(icon(key), el('h1', spec.name), sizeSheet, menu, x);
+    header.append(icon(sections[key]?.owner || key), el('h1', spec.name), sizeSheet, pin, menu, x);
     dragging(p, header);
     box.append(header, tabs, content);
-    place(p, 'right');
+    tabs.hidden = Boolean(sections[key]);
+    place(p, saved?.dock || 'right', saved?.x, saved?.y);
     for (const [id, label] of Object.entries(spec.tabs)) {
       const b = button(
         label,
@@ -304,7 +361,9 @@ function openPanel(key, tab) {
       tabs.append(b);
     }
   }
-  const target = Object.hasOwn(spec.tabs, tab) ? tab : p.tab || Object.keys(spec.tabs)[0];
+  // Old Scene links and saved tabs now land on the grouped Scene surface.
+  const remembered = tab || p.tab || placements.get(key)?.tab;
+  const target = Object.hasOwn(spec.tabs, remembered) ? remembered : Object.keys(spec.tabs)[0];
   if (target !== p.tab || (sheetTarget && key === 'explore' && target === 'inspect')) paint(p, target);
   return p;
 }
@@ -314,8 +373,9 @@ function show(key, tab) {
   if (!p)
     for (const other of [...panels.values()])
       if (!other.pinned) hide(other.key);
-  openPanel(key, tab);
+  const visible = openPanel(key, tab);
   focus(key);
+  visible.box.querySelector('.module-head').scrollIntoView({ block: 'nearest', inline: 'nearest' });
   scheduleDraft();
 }
 function paint(p, tab) {
@@ -323,11 +383,14 @@ function paint(p, tab) {
   p.body.onSelection = null;
   p.tab = tab;
   p.box.dataset.tab = tab;
-  if (p.key === 'workspace' && !p.pinned) place(p, tab === 'contents' ? 'bottom' : 'right');
   for (const b of p.tabs.children)
     b.setAttribute('aria-selected', String(b.dataset.tab === tab));
   p.body.replaceChildren();
   const { key, body } = p;
+  if (sections[key]) {
+    body.append(native.parts.get(key));
+    return;
+  }
   if (key === 'workspace') {
     workspaceView(body, tab);
     return;
@@ -340,7 +403,16 @@ function paint(p, tab) {
     exportView(body, tab);
     return;
   }
-  body.append(...native.view(key, tab));
+  const views = native.view(key, tab);
+  for (const view of views) {
+    const part = view.dataset.section;
+    if (part && panels.has(part)) {
+      body.append(row(sections[part].name, 'Show panel ↗', () => {
+        focus(part);
+        panels.get(part).pin.focus();
+      }));
+    } else body.append(view);
+  }
   if (
     key === 'explore' &&
     tab === 'inspect' &&
@@ -813,6 +885,32 @@ async function start() {
   h = await createGraph();
   const ui = new HeliosUI({ helios: h, allowDrag: true, theme: 'dark' });
   native = nativeViews(h, ui);
+  for (const [id, node] of native.parts) {
+    specs[id] = { name: sections[id].name, tabs: { controls: 'Controls' } };
+    node.dataset.section = id;
+    const head = node.querySelector('.effect-heading');
+    if (head) {
+      const separate = button('', () => detach(id), 'detach');
+      separate.title = 'Open ' + sections[id].name + ' as a separate panel';
+      separate.setAttribute('aria-label', separate.title);
+      separate.append(icon('detach'));
+      head.append(separate);
+    }
+  }
+  const desktop = matchMedia('(min-width:801px)');
+  const updateInsets = () => {
+    const gap = 8;
+    const extent = (id, dimension) => {
+      const element = $(id);
+      return desktop.matches && element.childElementCount ? element.getBoundingClientRect()[dimension] + gap : 0;
+    };
+    const bottom = extent('bottom', 'height');
+    $('studio').style.setProperty('--bottom-space', bottom + 'px');
+    h.overlayInsets({ left: extent('left', 'width'), right: extent('right', 'width'), bottom });
+  };
+  const dockObserver = new ResizeObserver(updateInsets);
+  for (const id of ['left', 'right', 'bottom']) dockObserver.observe($(id));
+  desktop.addEventListener('change', updateInsets);
   let group = '';
   for (const [key, meta] of Object.entries(catalog)) {
     if (meta.group !== group) {
@@ -862,7 +960,7 @@ async function start() {
   await library.init();
   const route = new URLSearchParams(location.search);
   const tool = route.get('tool');
-  if (Object.hasOwn(catalog, tool)) show(tool, route.get('tab'));
+  if (Object.hasOwn(specs, tool)) show(tool, route.get('tab'));
   stats();
   repaintDoc();
   $('document').onclick = () => show('workspace', 'documents');
