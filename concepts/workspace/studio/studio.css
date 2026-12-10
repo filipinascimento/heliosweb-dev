@@ -705,3 +705,8 @@ hr.navgroup { border: 0; border-top: 1px solid var(--rule); margin: 4px 8px; }
 }
 .sheet-table tbody tr { cursor:pointer; }
 .sheet-table tbody tr:hover { background:#ffffff09; }
+.toolbody.helios-ui[data-theme=dark] {
+  --helios-ui-border:#343b3e;
+  --helios-ui-control-border:#435c66;
+  --helios-ui-accent-hover:#35a8d9;
+}

@@ -294,7 +294,7 @@ function openPanel(key, tab) {
         label,
         () => {
           focus(p.key);
-          paint(p, id);
+          if (p.tab !== id) paint(p, id);
           scheduleDraft();
         },
         '',
@@ -304,10 +304,8 @@ function openPanel(key, tab) {
       tabs.append(b);
     }
   }
-  paint(
-    p,
-    Object.hasOwn(spec.tabs, tab) ? tab : p.tab || Object.keys(spec.tabs)[0],
-  );
+  const target = Object.hasOwn(spec.tabs, tab) ? tab : p.tab || Object.keys(spec.tabs)[0];
+  if (target !== p.tab || (sheetTarget && key === 'explore' && target === 'inspect')) paint(p, target);
   return p;
 }
 function show(key, tab) {

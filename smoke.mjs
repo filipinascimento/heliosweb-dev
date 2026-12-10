@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
+import { readFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
 
 const [origin, source] = process.argv.slice(2);
@@ -82,6 +83,17 @@ try {
   assert.equal(await card.locator('.channel-editor').getByLabel('Visual channel').inputValue(), 'decoration');
   assert.equal(await page.locator('.module:visible').count(), 1);
   assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), 390);
+  await page.setViewportSize({width: 1280, height: 800});
+  await nav.getByRole('button', {name:'Export', exact:true}).click();
+  const figure = page.locator('.module.focus');
+  await figure.getByRole('tab', {name:'Figure', exact:true}).click();
+  const [download] = await Promise.all([
+    page.waitForEvent('download'),
+    figure.getByRole('button', {name:'Export', exact:true}).click(),
+  ]);
+  const png = await readFile(await download.path());
+  const dimensions = [png.readUInt32BE(16), png.readUInt32BE(20)].join('×');
+  assert.equal(await figure.locator('.helios-ui-figure-preview__status').textContent(), dimensions);
   assert.deepEqual(errors, []);
   console.log(JSON.stringify({ renderer: status.renderer, nodes: status.nodeCount, edges: status.edgeCount }));
 } finally {
