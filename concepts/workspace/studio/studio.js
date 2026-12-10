@@ -59,7 +59,8 @@ function row(text, info, click) {
 function linkTo(key, tab, text, sub) {
   const b = button('', () => show(key, tab), 'contents-link');
   const desc = el('div');
-  desc.append(el('strong', text), el('small', sub));
+  desc.append(el('strong', text));
+  if (sub) desc.append(el('small', sub));
   b.append(icon(key), desc, el('span', '›'));
   return b;
 }
@@ -67,6 +68,14 @@ function actions(...buttons) {
   const line = el('div', null, 'actions');
   line.append(...buttons);
   return line;
+}
+function setNavExpanded(expand) {
+  document.body.classList.toggle('nav-expanded', expand);
+  const label = expand ? 'Collapse navigation' : 'Expand navigation';
+  $('fold').textContent = expand ? '‹' : '›';
+  $('fold').title = label;
+  $('fold').setAttribute('aria-label', label);
+  $('fold').setAttribute('aria-expanded', String(expand));
 }
 function stats() {
   const count = h.network;
@@ -94,10 +103,10 @@ function scheduleDraft() {
 function arrangeSnapshot() {
   return {
     focus: focusKey,
-    nav: !document.body.classList.contains('nav-off'),
+    navExpanded: document.body.classList.contains('nav-expanded'),
     panels: [
       ...document.querySelectorAll(
-        '#left>.module,#right>.module,#floats>.module',
+        '#left>.module,#right>.module,#bottom>.module,#floats>.module',
       ),
     ].map((e) => {
       const p = panels.get(e.dataset.key);
@@ -116,7 +125,7 @@ function arrangeSnapshot() {
 function restore(a) {
   if (!a?.panels) return;
   for (const p of [...panels.values()]) hide(p.key);
-  document.body.classList.toggle('nav-off', a.nav === false);
+  setNavExpanded(a.navExpanded === true);
   for (const item of a.panels) {
     if (!catalog[item.key]) continue;
     const p = openPanel(item.key, item.tab);
@@ -128,9 +137,13 @@ function restore(a) {
 }
 function focus(key) {
   focusKey = key;
-  for (const [id, b] of nav) b.setAttribute('aria-current', String(id === key));
+  for (const [id, b] of nav) {
+    b.setAttribute('aria-current', String(id === key));
+    b.classList.toggle('is-open', panels.has(id));
+  }
   for (const p of panels.values())
     p.box.classList.toggle('focus', p.key === key);
+  document.body.classList.toggle('has-tool', panels.size > 0);
 }
 function hide(key) {
   const p = panels.get(key);
@@ -140,8 +153,9 @@ function hide(key) {
   panels.delete(key);
 }
 function place(p, dock, x, y) {
-  p.dock = ['left', 'right', 'float'].includes(dock) ? dock : 'right';
+  p.dock = ['left', 'right', 'bottom', 'float'].includes(dock) ? dock : 'right';
   p.box.classList.toggle('floating', p.dock === 'float');
+  p.box.dataset.dock = p.dock;
   const host = $(p.dock === 'float' ? 'floats' : p.dock);
   host.append(p.box);
   p.box.style.width =
@@ -166,6 +180,7 @@ function placement(p) {
   for (const [dest, name] of [
     ['left', 'Attach left'],
     ['right', 'Attach right'],
+    ['bottom', 'Attach below graph'],
     ['float', 'Float on canvas'],
   ])
     body.append(
@@ -222,7 +237,8 @@ function dragging(p, header) {
       document.removeEventListener('pointercancel', end);
       if (!moved) return;
       const left = $('canvas-area').getBoundingClientRect().left;
-      if (ev.clientX < left + 45) place(p, 'left');
+      if (ev.clientY > innerHeight - 45) place(p, 'bottom');
+      else if (ev.clientX < left + 45) place(p, 'left');
       else if (ev.clientX > innerWidth - 45) place(p, 'right');
       p.pinned = true;
       scheduleDraft();
@@ -260,7 +276,16 @@ function openPanel(key, tab) {
       '',
     );
     x.setAttribute('aria-label', 'Close ' + spec.name);
-    header.append(icon(key), el('h1', spec.name), menu, x);
+    const sizeSheet = button('↕', () => {
+      const sizes = ['half', 'tall', 'peek'];
+      const size = sizes[(sizes.indexOf(document.body.dataset.sheet || 'half') + 1) % sizes.length];
+      document.body.dataset.sheet = size;
+      sizeSheet.title = 'Sheet height · ' + size;
+      sizeSheet.setAttribute('aria-label', 'Change sheet height · ' + size);
+    }, 'sheet-size');
+    sizeSheet.title = 'Change sheet height';
+    sizeSheet.setAttribute('aria-label', 'Change sheet height');
+    header.append(icon(key), el('h1', spec.name), sizeSheet, menu, x);
     dragging(p, header);
     box.append(header, tabs, content);
     place(p, 'right');
@@ -268,6 +293,7 @@ function openPanel(key, tab) {
       const b = button(
         label,
         () => {
+          focus(p.key);
           paint(p, id);
           scheduleDraft();
         },
@@ -285,11 +311,11 @@ function openPanel(key, tab) {
   return p;
 }
 function show(key, tab) {
-  document.body.classList.remove('mobile-nav');
+  if (document.body.dataset.sheet === 'peek') document.body.dataset.sheet = 'half';
   const p = panels.get(key);
   if (!p)
     for (const other of [...panels.values()])
-      if (!other.pinned && other.dock === 'right') hide(other.key);
+      if (!other.pinned) hide(other.key);
   openPanel(key, tab);
   focus(key);
   scheduleDraft();
@@ -298,6 +324,8 @@ function paint(p, tab) {
   if (p.tab) native.leave(p.key, p.tab);
   p.body.onSelection = null;
   p.tab = tab;
+  p.box.dataset.tab = tab;
+  if (p.key === 'workspace' && !p.pinned) place(p, tab === 'contents' ? 'bottom' : 'right');
   for (const b of p.tabs.children)
     b.setAttribute('aria-selected', String(b.dataset.tab === tab));
   p.body.replaceChildren();
@@ -375,20 +403,19 @@ function workspaceView(body, tab) {
     return;
   }
   if (tab === 'contents') {
-    body.append(
-      el('small', doc?.draft ? 'Local draft' : 'On this device', 'eyebrow'),
-      el('h2', name, 'doc-title'),
-    );
+    const docLine = el('div', null, 'doc-line');
+    const docButton = button(name, () => show('workspace', 'documents'), 'doc-title');
+    docButton.title = 'Manage workspaces';
+    docLine.append(docButton, el('small', doc?.draft ? 'Local draft' : 'Local', 'hint'));
     const nums = el('div', null, 'numbers');
-    for (const [n, l] of [
-      [h.network.nodeCount, 'Nodes'],
-      [h.network.edgeCount, 'Edges'],
-    ]) {
-      const part = el('div');
-      part.append(el('b', n.toLocaleString()), el('small', l));
-      nums.append(part);
+    for (const [n, tabName] of [[h.network.nodeCount, 'nodes'], [h.network.edgeCount, 'edges']]) {
+      const count = button('', () => show('data', tabName), '');
+      count.append(el('b', n.toLocaleString()), document.createTextNode(' ' + tabName));
+      nums.append(count);
     }
-    body.append(nums);
+    const identity = el('div', null, 'identity');
+    identity.append(docLine, nums);
+    body.append(identity);
     const field = h.behavior.mappers.getChannelConfig('node', 'color');
     const source =
       [field?.attributes].flat().filter(Boolean).join(', ') || 'Fixed value';
@@ -411,7 +438,7 @@ function workspaceView(body, tab) {
         i.style.background = c;
         line.append(i);
       }
-      body.append(line);
+      body.lastElementChild.append(line);
     }
     body.append(
       linkTo(
@@ -430,7 +457,7 @@ function workspaceView(body, tab) {
         'analyze',
         'metrics',
         'Network measures',
-        'Calculate or inspect results',
+        '',
       ),
     );
   } else if (tab === 'documents') {
@@ -469,6 +496,7 @@ function workspaceView(body, tab) {
           ),
         ),
         button('New…', newDialog),
+        button('Save', workspaceAction(() => library.save(), 'Saved workspace')),
       ),
       heading('Portable workspace'),
       actions(
@@ -728,6 +756,7 @@ function table(body, tab) {
         draw();
       };
       r.classList.toggle('selected', selected().has(item.id));
+      r.onclick = (event) => { if (!event.target.closest('button')) pick(); };
       r.insertCell().append(button(String(item.id), pick, ''));
       if (!nodes) {
         r.insertCell().textContent = item.source;
@@ -790,10 +819,13 @@ async function start() {
   for (const [key, meta] of Object.entries(catalog)) {
     if (meta.group !== group) {
       group = meta.group;
-      $('nav').append(el('div', group, 'navgroup'));
+      if (nav.size) $('nav').append(el('hr', null, 'navgroup'));
     }
     const b = button('', () => show(key), '');
-    b.append(icon(key), el('span', meta.name));
+    const shortName = {workspace:'Home', data:'Data', explore:'Inspect', analyze:'Analyze', style:'Style', motion:'Layout', scene:'Scene', output:'Export'}[key];
+    b.title = meta.name;
+    b.setAttribute('aria-label', meta.name);
+    b.append(icon(key), el('span', shortName, 'nav-short'), el('span', meta.name, 'nav-long'));
     nav.set(key, b);
     $('nav').append(b);
   }
@@ -818,28 +850,30 @@ async function start() {
       });
     },
     onName: (name) => {
+      $('document').title = 'Workspaces · ' + name;
+      $('document').setAttribute('aria-label', 'Manage workspaces · ' + name);
       $('docname').textContent = name;
       document.title = name + ' · Helios Studio';
     },
   });
   const firstVisit = !localStorage.getItem('helios-studio.active.v1');
+  setNavExpanded(false);
   stats();
   show('workspace', 'contents');
   if (firstVisit) await h.frameNetwork({ animate: false, paddingPx: 55 });
   await library.init();
+  const route = new URLSearchParams(location.search);
+  const tool = route.get('tool');
+  if (Object.hasOwn(catalog, tool)) show(tool, route.get('tab'));
   stats();
   repaintDoc();
   $('document').onclick = () => show('workspace', 'documents');
   $('save').onclick = workspaceAction(() => library.save(), 'Saved workspace');
   $('fold').onclick = () => {
-    document.body.classList.add('nav-off');
-    document.body.classList.remove('mobile-nav');
+    setNavExpanded(!document.body.classList.contains('nav-expanded'));
     scheduleDraft();
   };
-  $('reopen').onclick = () => {
-    document.body.classList.remove('nav-off');
-    document.body.classList.toggle('mobile-nav');
-  };
+  $('reopen').onclick = () => document.body.classList.toggle('mobile-nav');
   h.behavior.selection.on('change', (e) => {
     if (!String(e.detail?.reason).includes('hover')) {
       stats();

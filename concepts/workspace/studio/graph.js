@@ -47,6 +47,7 @@ export async function createGraph() {
     session: false,
     quickControls: { areaSelection: true },
     layout: { type: 'static' },
+    camera: { autoFitCoverage: 1, autoFitPaddingRatio: 0.08 },
   });
   await h.ready;
   h.behavior.interface.update({
@@ -64,7 +65,7 @@ export async function createGraph() {
     range: entries.map(
       (e) => palette[fields.findIndex((g) => g.name === e.label)],
     ),
-    meta: { categorical: { preferScheme: false } },
+    meta: { categorical: { preferScheme: false, sortOrder: 'alphabetical' } },
   });
 
   h.nodeMapper.channel('size').from('Degree').linear([1, 18], [4, 13]).done();

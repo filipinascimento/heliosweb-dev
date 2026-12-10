@@ -2,7 +2,9 @@
 
 [Open the full mockup](https://dev.heliosweb.io/concepts/workspace/studio/) · [Interface audit](./interface-audit.md)
 
-The first screen is a named document. Its Contents tab shows the graph, element counts, current color mapping, selection and filters. Each entry opens the tool that owns it. The left navigator stays stable while the user selects things on the canvas. It can collapse to a single Helios mark. The active tool uses one side dock; a second tool stays open if the user pins it or moves it to the other side. Panel titles drag and their placement menus also work by keyboard.
+The workspace opens with a shallow Contents panel below the network. Its name, node and edge counts, color source, selection and filters open the corresponding editors. The graph has its own viewport above the panel. On desktop an expandable 61 px rail gives each tool an icon and a short label. A side mark identifies an open tool while the highlight identifies the active one.
+
+Panels can attach left, right or below the graph, stack, or float. Drag the title or use its placement menu. A phone shows one active panel and a persistent tool strip. Its height control cycles between a compact view, an expanded view and the title alone. Each tool has a direct link, for example [Edge appearance](https://dev.heliosweb.io/concepts/workspace/studio/?tool=style&tab=edges).
 
 ## Where controls live
 
@@ -28,5 +30,11 @@ The document library, linked data sheets, paired table import, seeded generation
 ## Design review
 
 Fable 5.2 reviewed the feature inventory after we inspected the running apps and source. Its recommendation changed the opening view from a color mapper to the contents of a named workspace. We kept a direct Legends tab because one legend setting can affect several channels. The distinction between saved visual state and device-specific rendering preferences still needs a production policy.
+
+Three further screen reviews with Fable 5.2 informed the implemented revisions.
+
+1. The first desktop review identified the duplicate channel picker, full-height empty Workspace column, and a mismatch between the example's categorical sort order and its legend. The revision introduced the labeled rail, one inline editor per active channel, and a consistent palette order for the sample.
+2. The second review found that a floating Contents card covered the example graph and that disabled Custom fields displayed a stale size beside the Window preset. Contents now uses the bottom dock. Custom dimensions appear when applicable. Phone users switch tools directly along the bottom.
+3. The third review examined the graph between two attached tools. The sample now uses full graph coverage with Helios's existing automatic camera fit. Manual navigation releases fit through the native controls. Export opens its additional settings if the side panel has room and honors a subsequent manual toggle.
 
 A review path: open **Workspace → Import**, create a workspace from the paired sample tables, find **Station** in **Network data → Nodes**, select its row, and inspect it. In **Analyze → Communities**, run Leiden and follow its output into **Appearance → Nodes**. Pin that panel to the left. Open **Export → Figure** on the right. Save, duplicate or download the workspace and reopen it.

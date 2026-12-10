@@ -9,13 +9,13 @@
   </head>
   <body>
     <main id="studio">
-      <aside id="library">
+      <aside id="library" aria-label="Workspace navigation">
         <div class="brand">
-          <img src="/docs/assets/helios-mark.svg" alt="" />Helios
+          <img src="/docs/assets/helios-mark.svg" alt="" /><span>Helios</span>
           <button
             id="fold"
-            title="Collapse navigation"
-            aria-label="Collapse navigation"
+            title="Expand navigation"
+            aria-label="Expand navigation"
           >
             ‹
           </button>
@@ -32,11 +32,12 @@
           <div id="counts"></div>
           <div id="selection-count"></div>
         </div>
-        <button id="save" class="save">Save workspace</button>
+        <button id="save" class="save" aria-label="Save workspace" title="Save workspace (⌘/Ctrl S)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 3h12l3 3v15H4V3z M8 3v6h8V3 M8 20v-7h8v7"/></svg><span>Save</span></button>
       </aside>
       <div id="left" class="dock" aria-label="Left dock"></div>
       <section id="canvas-area" aria-label="Network canvas">
         <div id="graph"></div>
+        <output id="notice" role="status">Opening workspace…</output>
         <button
           id="reopen"
           aria-label="Open workspace navigation"
@@ -45,9 +46,10 @@
           <img src="/docs/assets/helios-mark.svg" alt="" />
         </button>
       </section>
+      <div id="bottom" class="dock" aria-label="Bottom dock"></div>
       <div id="right" class="dock" aria-label="Right dock"></div>
+      <div id="floats"></div>
     </main>
-    <div id="floats"></div>
     <dialog id="dialog">
       <div class="dialog-title">
         <h2></h2>
@@ -55,7 +57,6 @@
       </div>
       <div id="dialog-body"></div>
     </dialog>
-    <output id="notice" role="status">Opening workspace…</output>
     <script type="module" src="./studio.js"></script>
   </body>
 </html>

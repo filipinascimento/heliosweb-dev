@@ -117,42 +117,48 @@ export function nativeViews(h, ui) {
     const wrap = el('div'),
       mode = mapTypes[key];
     const mappings = el('div');
-    wrap.append(title('Visual channels'), mappings);
-    const editor = fold('Mapping editor', mapper);
+    wrap.append(mappings);
+    const editor = el('div', null, 'channel-editor');
+    const channels = new Map();
+    let opened = null;
+    function edit(channel) {
+      if (opened) channels.get(opened).row.setAttribute('aria-expanded', 'false');
+      editor.remove();
+      if (opened === channel) {
+        opened = null;
+        return;
+      }
+      opened = channel;
+      channelPick.value = channel;
+      channelPick.dispatchEvent(new Event('change'));
+      const { row } = channels.get(channel);
+      row.setAttribute('aria-expanded', 'true');
+      row.after(editor);
+      editor.append(mapper);
+    }
+    for (const option of channelPick.options) {
+      const id = option.value;
+      const row = button('', () => edit(id), 'assignment');
+      const value = el('span');
+      row.append(el('span', option.textContent), value);
+      row.setAttribute('aria-expanded', 'false');
+      channels.set(id, { row, value });
+      mappings.append(row);
+    }
     function draw() {
-      mappings.replaceChildren();
-      for (const option of channelPick.options) {
-        const channel = option.value,
-          cfg = h.behavior.mappers.getChannelConfig(mode, channel);
-        const rawSource = [cfg?.attributes].flat().filter(Boolean).join(', ');
-        const value = rawSource.startsWith('@node.')
-          ? 'Node ' + rawSource.slice(6)
-          : rawSource ||
-            (cfg?.type === 'constant' ? 'Fixed value' : cfg?.type) ||
-            'Default';
-        const row = button(
-          '',
-          () => {
-            channelPick.value = channel;
-            channelPick.dispatchEvent(new Event('change'));
-            editor.open = true;
-            editor.scrollIntoView({ block: 'nearest' });
-          },
-          'assignment',
-        );
-        row.append(el('span', option.textContent), el('span', value + ' ›'));
-        mappings.append(row);
+      for (const [id, {value}] of channels) {
+        const cfg = h.behavior.mappers.getChannelConfig(mode, id);
+        const attr = [cfg?.attributes].flat().filter(Boolean).join(', ');
+        value.textContent = attr.startsWith('@node.') ? 'Node ' + attr.slice(6)
+          : attr || (cfg?.type === 'constant' ? 'Fixed value' : cfg?.type) || 'Default';
       }
     }
     draw();
     readers.set('mapping', draw);
     readers.set('editColor', () => {
-      channelPick.value = 'color';
-      channelPick.dispatchEvent(new Event('change'));
-      editor.open = true;
-      channelPick.focus();
+      if (opened !== 'color') edit('color');
+      channels.get('color').row.focus();
     });
-    wrap.append(editor);
     if (key === 'labels') return [labelControls, wrap];
     if (key === 'edges')
       return [
@@ -201,11 +207,29 @@ export function nativeViews(h, ui) {
     const b = section.querySelector('.helios-ui-subpanel__header');
     if (b.getAttribute('aria-expanded') === 'false') b.click();
   }
+  for (const row of dataTabs.figure.querySelectorAll('.helios-ui-row')) {
+    if (label(row) === 'Custom') row.classList.add('custom-figure-size');
+  }
   const figure = tier(
     dataTabs.figure,
     ['Format', 'SVG content', 'Size', 'Custom'],
     'Layers, transparency & resolution',
   );
+  const figureOptions = figure.querySelector('details.fold');
+  let userChoseFigureOptions = false;
+  figureOptions.querySelector('summary').addEventListener('click', () => {
+    userChoseFigureOptions = true;
+  });
+  function fitFigureOptions() {
+    if (userChoseFigureOptions || !figure.isConnected) return;
+    const module = figure.closest('.module');
+    const content = module.querySelector('.module-content');
+    const dockedSide = ['left', 'right'].includes(module.dataset.dock);
+    figureOptions.open = matchMedia('(min-width: 801px)').matches && dockedSide;
+    if (figureOptions.open && content.scrollHeight > module.clientHeight -
+        module.querySelector('.module-head').offsetHeight - module.querySelector('.tabs').offsetHeight - 48)
+      figureOptions.open = false;
+  }
   function view(key, tab) {
     if (key === 'style') {
       if (tab === 'legends') return [legends];
@@ -253,6 +277,7 @@ export function nativeViews(h, ui) {
     }
     if (key === 'output' && tab === 'figure') {
       activateData('figure');
+      requestAnimationFrame(fitFigureOptions);
       return [figure];
     }
     return [];

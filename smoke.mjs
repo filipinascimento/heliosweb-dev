@@ -62,6 +62,26 @@ try {
   await page.waitForSelector('body[data-ready]');
   assert.match(await page.locator('#counts').textContent(), /119 nodes/);
   assert.equal(await page.locator('#docname').textContent(), 'Research topics copy');
+  await page.setViewportSize({ width: 390, height: 844 });
+  const nav = page.getByRole('navigation', { name: 'Workspace tools' });
+  await nav.getByRole('button', {name:'Workspace', exact:true}).click();
+  await page.getByRole('tab', {name:'Contents', exact:true}).click();
+  const card = page.locator('.module.focus');
+  const graphBox = await page.locator('#canvas-area').boundingBox();
+  const sheetBox = await card.boundingBox();
+  assert.ok(graphBox.y + graphBox.height <= sheetBox.y + 1);
+  await card.getByRole('button', {name:/Change sheet height/}).click();
+  assert.equal(await page.locator('body').getAttribute('data-sheet'), 'tall');
+  await card.getByRole('button', {name:/Change sheet height/}).click();
+  assert.equal(await page.locator('body').getAttribute('data-sheet'), 'peek');
+  await nav.getByRole('button', {name:'Appearance', exact:true}).click();
+  await page.getByRole('tab', {name:'Edges', exact:true}).click();
+  const decoration = card.getByRole('button', {name:/^Decoration/});
+  await decoration.click();
+  assert.equal(await decoration.getAttribute('aria-expanded'), 'true');
+  assert.equal(await card.locator('.channel-editor').getByLabel('Visual channel').inputValue(), 'decoration');
+  assert.equal(await page.locator('.module:visible').count(), 1);
+  assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), 390);
   assert.deepEqual(errors, []);
   console.log(JSON.stringify({ renderer: status.renderer, nodes: status.nodeCount, edges: status.edgeCount }));
 } finally {
