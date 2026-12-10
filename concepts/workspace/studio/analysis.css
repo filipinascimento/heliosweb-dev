@@ -1,0 +1,130 @@
+.analysis-form {
+  display: grid;
+  gap: 6px;
+}
+.analysis-chart {
+  margin: 4px 0;
+  min-width: 0;
+}
+.analysis-chart figcaption {
+  font-weight: 600;
+  margin-bottom: 4px;
+}
+.analysis-chart svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  max-height: 138px;
+  overflow: visible;
+}
+.analysis-chart svg text {
+  font: 10px system-ui;
+  fill: var(--muted, currentColor);
+}
+.analysis-axis {
+  stroke: currentColor;
+  opacity: 0.28;
+  stroke-width: 1;
+}
+.analysis-line {
+  fill: none;
+  stroke-width: 2;
+  vector-effect: non-scaling-stroke;
+}
+.analysis-bar,
+.analysis-line.global {
+  color: var(--blue, #66b9e3);
+  fill: currentColor;
+}
+.analysis-line.global {
+  stroke: currentColor;
+  fill: none;
+}
+.analysis-line.local {
+  stroke: var(--amber, #d79660);
+  stroke-dasharray: 4 3;
+}
+.analysis-chart-key {
+  display: flex;
+  justify-content: center;
+  gap: 14px;
+  font-size: 0.85em;
+}
+.analysis-chart-key span::before {
+  content: '';
+  display: inline-block;
+  width: 13px;
+  vertical-align: middle;
+  margin-right: 4px;
+  border-top: 2px solid var(--blue, #66b9e3);
+}
+.analysis-chart-key .local::before {
+  border-top: 2px dashed var(--amber, #d79660);
+}
+.analysis-stats {
+  display: flex;
+  flex-wrap: wrap;
+  margin: 4px 0;
+  gap: 5px 16px;
+}
+.analysis-stats dt {
+  color: var(--muted, currentColor);
+  font-size: 0.85em;
+}
+.analysis-stats dd {
+  margin: 0;
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+}
+.analysis-community {
+  display: grid;
+  grid-template-columns: auto 1fr 3ch;
+  gap: 8px;
+  align-items: center;
+  font-variant-numeric: tabular-nums;
+  font-size: 0.9em;
+}
+.analysis-community-track i {
+  display: block;
+  min-height: 5px;
+  background: var(--blue, #66b9e3);
+  border-radius: 2px;
+}
+.analysis-community strong {
+  text-align: right;
+}
+.analysis-result {
+  display: grid;
+  gap: 6px;
+}
+.analysis-result:empty,
+.analysis-feedback:empty {
+  display: none;
+}
+.analysis-feedback {
+  color: var(--muted, currentColor);
+  font-size: 0.9em;
+}
+.analysis-result .actions {
+  justify-content: flex-start;
+}
+.analysis-recent {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  border-top: 1px solid var(--line);
+  padding-top: 7px;
+}
+.analysis-recent:empty {
+  display: none;
+}
+.analysis-recent button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 26px;
+}
+.analysis-recent small {
+  opacity: 0.72;
+  font-size: 0.84em;
+}

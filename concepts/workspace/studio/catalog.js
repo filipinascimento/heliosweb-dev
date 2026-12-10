@@ -1,78 +1,5 @@
-export const catalog = {
-  workspace: {
-    name: 'Home',
-    group: 'Project',
-    tabs: {
-      contents: 'Workspaces',
-      import: 'Import',
-      history: 'History',
-    },
-  },
-  data: {
-    name: 'Network data',
-    group: 'Data',
-    tabs: {
-      network: 'Network',
-      nodes: 'Nodes',
-      edges: 'Edges',
-      fields: 'Attributes',
-    },
-  },
-  explore: {
-    name: 'Inspect & select',
-    group: 'Data',
-    tabs: {
-      inspect: 'Inspector',
-      select: 'Selection',
-      filter: 'Filters',
-      states: 'Interaction styles',
-    },
-  },
-  analyze: {
-    name: 'Analyze',
-    group: 'Data',
-    tabs: {
-      metrics: 'Metrics',
-      community: 'Communities',
-      dimension: 'Dimension',
-    },
-  },
-  style: {
-    name: 'Mapping & style',
-    group: 'View',
-    tabs: {
-      nodes: 'Nodes',
-      edges: 'Edges',
-      labels: 'Labels',
-      density: 'Density',
-      legends: 'Legends',
-    },
-  },
-  motion: {
-    name: 'Layout & camera',
-    group: 'View',
-    tabs: { layout: 'Layout', camera: 'Camera' },
-  },
-  scene: {
-    name: 'Scene & effects',
-    group: 'View',
-    tabs: { canvas: 'Scene', advanced: 'Rendering' },
-  },
-  output: {
-    name: 'Export',
-    group: 'Output',
-    tabs: { figure: 'Figure', network: 'Network', workspace: 'Workspace' },
-  },
-};
-// Each detachable view has one owner. A workspace can move it without duplicating controls or state.
-export const sections = {
-  shading: { name: 'Shading', owner: 'scene', tab: 'canvas' },
-  occlusion: { name: 'Ambient occlusion', owner: 'scene', tab: 'canvas' },
-  camera: { name: 'Camera', owner: 'motion', tab: 'camera' },
-  filters: { name: 'Filters', owner: 'explore', tab: 'filter' },
-  legends: { name: 'Legends', owner: 'style', tab: 'legends' },
-};
 const paths = {
+  panel: 'M3 4h18v16H3zM3 9h18',
   detach: 'M13 4h7v7 M20 4l-10 10 M9 5H4v15h15v-5',
   pin: 'M8 3h8l-1 6 3 4v2H6v-2l3-4z M12 15v6',
   workspace: 'M3 11 12 3l9 8 M5 10v11h5v-7h4v7h5V10',
@@ -84,12 +11,12 @@ const paths = {
   scene: 'M12 2l9 5v10l-9 5-9-5V7zM3 7l9 5 9-5M12 12v10',
   output: 'M12 15V3m-4 4 4-4 4 4M4 13v7h16v-7',
 };
-export const icon = (k) => {
+export const icon = (k, customPath) => {
   const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
   svg.setAttribute('viewBox', '0 0 24 24');
   svg.setAttribute('aria-hidden', 'true');
   const path = document.createElementNS(svg.namespaceURI, 'path');
-  path.setAttribute('d', paths[k]);
+  path.setAttribute('d', customPath || paths[k] || paths.panel);
   svg.append(path);
   return svg;
 };

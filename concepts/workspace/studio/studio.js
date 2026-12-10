@@ -1,11 +1,11 @@
 import {homeView,workspaceGlyph} from './home-view.js';
 import {loadExample} from './workspace-examples.js';
 import { createGraph } from './graph.js';
-import { catalog, sections, icon, el, button, fold } from './catalog.js';
+import { registerBuiltinPanels } from './builtin-panels.js';
+import { getPanel, listPanels, onPanelRegistration } from './panel-registry.js';
+import { icon, el, button, fold } from './catalog.js';
 import { createControls } from './controls.js';
-import { styleView, sceneView } from './style-views.js';
-import { exploreView, dataView, analyzeView } from './network-views.js';
-import { motionView, figureView, diagnosticsView } from './view-views.js';
+import { diagnosticsView } from './view-views.js';
 import { enablePanelDragging, addWidthHandle } from './panel-drag.js';
 import { mountCanvasTools } from './canvas-tools.js';
 import { markField } from './fields.js';
@@ -21,8 +21,18 @@ let h,
   draftTimer,
   transition = false,
   ready = false;
-const specs = { ...catalog };
+registerBuiltinPanels({ workspaceView, table, exportView });
+const sectionOf = id => {
+  const definition = getPanel(id);
+  return definition?.owner ? definition : undefined;
+};
+const panelIcon = id => {
+  const owner = sectionOf(id)?.owner || id;
+  return icon(owner,getPanel(owner)?.iconPath);
+};
 const placements = new Map();
+// A workspace can be opened and saved before its host loads an optional panel.
+const awaitingRegistration = new Map();
 const panels = new Map(),
   nav = new Map();
 function notice(message) {
@@ -126,23 +136,25 @@ function arrangeSnapshot() {
     settings: controls.snapshot(),
     placements: [...placements.values()],
     panels: [...document.querySelectorAll('.dock > .module, #floats > .module')]
-      .map((box) => panelState(panels.get(box.dataset.key))),
+      .map((box) => panelState(panels.get(box.dataset.key))).concat([...awaitingRegistration.values()]),
   };
 }
 function restore(a) {
   if (!Array.isArray(a?.panels)) return;
   for (const p of [...panels.values()]) hide(p.key);
   placements.clear();
+  awaitingRegistration.clear();
   controls.restore(a.settings);
   editTools?.(controls.get('inspector.edit',false));
   setNavExpanded(a.navExpanded === true);
   for (const item of [...(a.placements || []), ...a.panels]) {
-    if (Object.hasOwn(specs, item.key)) placements.set(item.key, item);
+    if (typeof item?.key === 'string') placements.set(item.key, item);
   }
   for (const item of a.panels) {
-    if (Object.hasOwn(specs, item.key)) openPanel(item.key, item.tab);
+    if (getPanel(item?.key)) openPanel(item.key, item.tab);
+    else if (typeof item?.key === 'string') awaitingRegistration.set(item.key,item);
   }
-  for (const key of panels.keys()) if (sections[key]) refreshOwner(key);
+  for (const key of panels.keys()) if (sectionOf(key)) refreshOwner(key);
   focus(panels.has(a.focus) ? a.focus : [...panels.keys()].at(-1));
 }
 function focus(key) {
@@ -158,10 +170,11 @@ function focus(key) {
 function hide(key) {
   const p = panels.get(key);
   if (!p) return;
+  p.lifetime?.abort();
   placements.set(key, panelState(p));
   p.box.remove();
   panels.delete(key);
-  if (sections[key]) refreshOwner(key);
+  if (sectionOf(key)) refreshOwner(key);
 }
 function setPinned(p, value) {
   p.pinned = value;
@@ -196,12 +209,12 @@ function place(p, dock, x, y) {
       : '';
 }
 function refreshOwner(key) {
-  const part = sections[key];
+  const part = sectionOf(key);
   const owner = panels.get(part.owner);
   if (owner?.tab === part.tab) paint(owner, owner.tab);
 }
 function detach(key) {
-  const part = sections[key];
+  const part = sectionOf(key);
   const owner = panels.get(part.owner);
   const wasOpen = panels.has(key);
   const p = openPanel(key);
@@ -222,7 +235,7 @@ function resizeDock(p, width) {
   }
 }
 function placement(p) {
-  const body = dialog(specs[p.key].name);
+  const body = dialog(getPanel(p.key).name);
   const destinations = el('div',null,'dock-choices');
   body.append(destinations);
   for (const [dest, name] of [
@@ -276,21 +289,21 @@ function placement(p) {
     next.disabled = !p.box.nextElementSibling;
     body.append(heading('Stack order'), actions(prev, next));
   }
-  if (sections[p.key]) {
-    const {owner, tab} = sections[p.key];
-    body.append(row('Return to ' + catalog[owner].name, '', () => {
+  if (sectionOf(p.key)) {
+    const {owner, tab} = sectionOf(p.key);
+    body.append(row('Return to ' + getPanel(owner).name, '', () => {
       close(); hide(p.key); show(owner, tab);
     }));
   } else {
-    const parts = Object.keys(sections).filter(id => sections[id].owner === p.key);
+    const parts = Object.keys(getPanel(p.key).sections || {});
     if (parts.length) body.append(heading('Open as separate panel'));
-    for (const id of parts) body.append(row(sections[id].name, panels.has(id) ? 'Open' : '↗', () => {
+    for (const id of parts) body.append(row(getPanel(id).name, panels.has(id) ? 'Open' : '↗', () => {
       close(); detach(id);
     }));
   }
 }
 function openPanel(key, tab) {
-  const spec = specs[key];
+  const spec = getPanel(key);
   let p = panels.get(key);
   if (!p) {
     const box = el('section', null, 'module'),
@@ -299,7 +312,7 @@ function openPanel(key, tab) {
       content = el('div', null, 'module-content'),
       body = el('div', null, 'toolbody');
     const saved = placements.get(key);
-    p = { key, box, tabs, body, width: Math.max(240, Math.min(650, saved?.width || (key === 'style' || key === 'data' ? 390 : 322))), pinned: false, tab: null };
+    p = { key, box, tabs, body, width: Math.max(240, Math.min(650, saved?.width || spec.width || 322)), pinned: false, tab: null };
     const pin = button('', () => { setPinned(p, !p.pinned); scheduleDraft(); }, 'pin');
     pin.append(icon('pin'));
     pin.setAttribute('aria-label', 'Keep ' + spec.name + ' open');
@@ -352,11 +365,11 @@ function openPanel(key, tab) {
     });
     sizeSheet.title = 'Change sheet height';
     sizeSheet.setAttribute('aria-label', 'Change sheet height');
-    header.append(icon(sections[key]?.owner || key), el('h1', spec.name), sizeSheet, pin, menu, x);
+    header.append(panelIcon(key), el('h1', spec.name), sizeSheet, pin, menu, x);
     enablePanelDragging(p,header,{ place, focus, commit:moved => {setPinned(moved,true); scheduleDraft();} });
     box.append(header, tabs, content);
     p.resizeHandle = addWidthHandle(p,resizeDock,scheduleDraft);
-    tabs.hidden = Boolean(sections[key]);
+    tabs.hidden = Object.keys(spec.tabs).length < 2;
     place(p, saved?.dock || 'right', saved?.x, saved?.y);
     for (const [id, label] of Object.entries(spec.tabs)) {
       const b = button(
@@ -373,10 +386,10 @@ function openPanel(key, tab) {
       tabs.append(b);
     }
   }
-  // Old Scene links and saved tabs now land on the grouped Scene surface.
   const remembered = tab || p.tab || placements.get(key)?.tab;
-  const target = key === 'workspace' && remembered === 'debug' ? 'history' : Object.hasOwn(spec.tabs, remembered) ? remembered : Object.keys(spec.tabs)[0];
-  if (target !== p.tab) paint(p, target);
+  const resolved = spec.resolveTab ? spec.resolveTab(remembered,controls) : remembered;
+  const target = Object.hasOwn(spec.tabs,resolved) ? resolved : Object.keys(spec.tabs)[0];
+  if (target !== p.tab || (tab && resolved !== tab)) paint(p,target);
   return p;
 }
 function show(key, tab) {
@@ -392,6 +405,8 @@ function show(key, tab) {
   scheduleDraft();
 }
 function paint(p, tab) {
+  p.lifetime?.abort();
+  p.lifetime = new AbortController();
   p.body.onSelection = null;
   p.tab = tab;
   p.box.dataset.tab = tab;
@@ -399,40 +414,31 @@ function paint(p, tab) {
     b.setAttribute('aria-selected', String(b.dataset.tab === tab));
   p.body.replaceChildren();
   const { key, body } = p;
-  if (sections[key]) {
-    if (!controls.parts.has(key)) view(sections[key].owner, sections[key].tab);
-    body.append(controls.parts.get(key));
+  const context = { body, tab, ui:controls, helios:h, signal:p.lifetime.signal };
+  const section = sectionOf(key);
+  if (section) {
+    if (!controls.parts.has(key)) {
+      // Restore a detached section even when its owner is closed in this workspace.
+      const scratch = new AbortController();
+      try {
+        getPanel(section.owner).render({...context,body:el('div'),tab:section.tab,signal:scratch.signal});
+      } finally { scratch.abort(); }
+    }
+    const part = controls.parts.get(key);
+    if (part) body.append(part);
     return;
   }
-  if (key === 'workspace') {
-    workspaceView(body, tab);
-    return;
-  }
-  if (key === 'data' && (tab === 'nodes' || tab === 'edges')) {
-    table(body, tab);
-    return;
-  }
-  if (key === 'output' && tab !== 'figure') {
-    exportView(body, tab);
-    return;
-  }
-  const views = view(key, tab);
-  for (const view of views) {
-    const part = view.dataset.section;
-    if (part && panels.has(part)) {
-      body.append(row(sections[part].name, 'Show panel ↗', () => {
+  getPanel(key).render(context);
+  for (const child of [...body.children]) {
+    const part = child.dataset.section;
+    if (part && panels.has(part) && sectionOf(part)?.owner === key) {
+      child.replaceWith(row(getPanel(part).name,'Show panel ↗',() => {
         focus(part);
         panels.get(part).pin.focus();
       }));
-    } else body.append(view);
+      panels.get(part).body.append(child);
+    }
   }
-
-}
-
-function view(key, tab) {
-  if (key === 'output') return figureView(controls,h);
-  const views = { style: styleView, scene: sceneView, explore: exploreView, data: dataView, analyze: analyzeView, motion: motionView };
-  return views[key](tab, controls, h);
 }
 
 function openNetwork() {
@@ -826,6 +832,36 @@ function table(body, tab) {
         r.classList.toggle('selected', selected().has(+r.dataset.id));
   };
 }
+function renderNavigation() {
+  const active = document.activeElement?.dataset.panel;
+  const groups = new Map();
+  // Keep Home first even when a host registers an extension before Studio starts.
+  for (const definition of [getPanel('workspace'), ...listPanels().filter(panel => panel.id !== 'workspace')]) {
+    if (!groups.has(definition.group)) groups.set(definition.group,[]);
+    groups.get(definition.group).push(definition);
+  }
+  const items = document.createDocumentFragment();
+  for (const definitions of groups.values()) {
+    if (items.childElementCount) items.append(el('hr',null,'navgroup'));
+    for (const {id,name,shortName,openTab} of definitions) {
+      let b = nav.get(id);
+      if (!b) {
+        b = button('',() => show(id,openTab),'');
+        b.dataset.panel = id;
+        b.title = name;
+        b.setAttribute('aria-label',name);
+        b.append(panelIcon(id),el('span',shortName,'nav-short'),el('span',name,'nav-long'));
+        nav.set(id,b);
+      }
+      b.disabled = Boolean(library?.empty() && id!=='workspace');
+      items.append(b);
+    }
+  }
+  $('nav').replaceChildren(items);
+  focus(focusKey);
+  if (active) nav.get(active)?.focus();
+}
+
 async function start() {
   h = await createGraph();
   controls = createControls({show:(key,tab) => {
@@ -835,9 +871,6 @@ async function start() {
     if (refresh) paint(existing,tab);
   },detach,openNetwork,onChange:() => {editTools?.(controls.get('inspector.edit',false)); scheduleDraft();}});
   controls.inspectField = inspectField;
-  for (const [id, part] of Object.entries(sections)) {
-    specs[id] = { name: part.name, tabs: { controls: 'Controls' } };
-  }
   editTools = mountCanvasTools(h,show);
   const desktop = matchMedia('(min-width:801px)');
   const updateInsets = () => {
@@ -859,20 +892,17 @@ async function start() {
   const dockObserver = new ResizeObserver(updateInsets);
   for (const id of ['left', 'right', 'bottom', 'document']) dockObserver.observe($(id));
   desktop.addEventListener('change', updateInsets);
-  let group = '';
-  for (const [key, meta] of Object.entries(catalog)) {
-    if (meta.group !== group) {
-      group = meta.group;
-      if (nav.size) $('nav').append(el('hr', null, 'navgroup'));
+  renderNavigation();
+  onPanelRegistration(() => {
+    for (const [key,item] of awaitingRegistration) {
+      if (!getPanel(key)) continue;
+      awaitingRegistration.delete(key);
+      openPanel(key,item.tab);
+      if (sectionOf(key)) refreshOwner(key);
     }
-    const b = button('', () => show(key,key === 'workspace' ? 'contents' : undefined), '');
-    const shortName = {workspace:'Home', data:'Data', explore:'Inspector', analyze:'Analyze', style:'Mapping', motion:'Layout', scene:'Scene', output:'Export'}[key];
-    b.title = meta.name;
-    b.setAttribute('aria-label', meta.name);
-    b.append(icon(key), el('span', shortName, 'nav-short'), el('span', meta.name, 'nav-long'));
-    nav.set(key, b);
-    $('nav').append(b);
-  }
+    renderNavigation();
+    if (!focusKey && panels.size) focus([...panels.keys()].at(-1));
+  });
   const welcome=el('section',null,'workspace-empty');
   welcome.append(el('h2','Add a network'),
     button('Open network…',openNetwork,'home-primary'),
@@ -923,7 +953,7 @@ async function start() {
   const route = new URLSearchParams(location.search);
   const tool = route.get('tool');
   if (tool === 'home') show('workspace',route.get('tab'));
-  else if (Object.hasOwn(specs, tool)) show(tool, route.get('tab'));
+  else if (getPanel(tool)) show(tool, route.get('tab'));
   stats();
   repaintDoc();
   $('document').onclick = workspaceMenu;

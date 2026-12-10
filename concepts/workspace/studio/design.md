@@ -1,6 +1,6 @@
 # Helios workspace study
 
-[Open the prototype](https://dev.heliosweb.io/concepts/workspace/studio/) · [Inventory of the two original interfaces](./interface-audit.md)
+[Open the prototype](https://dev.heliosweb.io/concepts/workspace/studio/) · [Inventory of the two original interfaces](./interface-audit.md) · [Design notebook](./design-notebook.md) · [Adding a panel or method](./extensions.md)
 
 The prototype is a design reference for a future Helios UI. Each panel, table, switch, palette and canvas tool is drawn by the prototype. The graph, its data, layout calculations and figure exports use Helios. Mapping, scene styling and some editing gestures demonstrate choices and relationships. Their prototype values can be saved even when they have no effect on the renderer.
 
@@ -19,7 +19,7 @@ Panels open at their last anchor. Switching tabs preserves placement. A pin keep
 | What data do I have? | Data shows graph counts and opens node or edge tables. Choose an attribute to inspect its type, dimensions and four sample values. | Reveal internal attributes, filter a table, inspect selected records or send a compatible attribute to Mapping. |
 | What is this node or edge? | Select it on the graph or double-click its table row. Inspector shows Attribute, Type and Value. | Turn on editing to change a value across the selection. Mixed values are marked. Selection also owns matching, saved sets, neighbors and hover or selection emphasis. |
 | How do I narrow the graph? | Filters pairs the field and comparison with the rule it creates. | Filter scope and minimum component size stay beside the rules. Detach Filters to keep it open while inspecting. |
-| What does a measure tell me? | Analyze offers a method and Calculate. Results can become node color. | Direction, weights, convergence, output naming and scheduling appear for the relevant algorithm. Community and dimension estimates have their own views. |
+| What does a measure tell me? | Choose a measure or a community algorithm. Calculate shows its distribution, dimension profile or community sizes beside the results. | The method supplies its parameters and its own result display. Saved output attributes can be inspected or mapped. |
 | How does data change the picture? | Mapping displays sources, channels and the connections between them. Select an attribute followed by a channel, drag between them, or use the source selector. | Cables hang under gravity while dragging and settle after release. Grab the connector or strand to reassign it. The editor shows the applicable palette, numeric scale, categories, defaults, transforms, bounds and overrides. Geometry and label settings stay beside the channels they affect. |
 | Where are the nodes? | Layout pairs its algorithm and principal forces with a temperature history, pause and reheat. A static graph has a one-click route to a force layout. Camera contains framing and zoom. | Solver tuning changes with the algorithm. Tracking, animation and 3D orbit stay with Camera. |
 | How should the graph be drawn? | Scene groups background, dimension, blending, directional light and ambient occlusion. Mapping owns density alongside its comparison controls. | Material, sampling, adaptive edge timing, log ratio support, label budgets and legend placement each have local disclosures. |
