@@ -152,6 +152,7 @@ if (!customElements.get('studio-layout-monitor')) customElements.define('studio-
 function layoutEditor(ui, h) {
   const layout = h.behavior.layout;
   const body = document.createElement('div');
+  body.className = 'dock-sections';
   function render() {
     const descriptor = layout.descriptor();
     const pick = ui.select('layout.algorithm', layout.choices().map(c => [c.value, c.label]), descriptor.key, key => {
@@ -189,11 +190,13 @@ function layoutEditor(ui, h) {
     }
     const sections = [ui.group('Position nodes', ...controls)];
     if (groups.has('Forces')) sections.push(ui.group('Forces', ...groups.get('Forces')));
+    const advanced = document.createElement('div');
     for (const title of ['Temperature & convergence', 'Solver & sampling', 'Disconnected components']) {
-      if (groups.has(title)) sections.push(ui.more(title, ...groups.get(title)));
+      if (groups.has(title)) advanced.append(ui.more(title, ...groups.get(title)));
     }
-    if (descriptor.dynamic) sections.push(ui.more('While interacting',
+    if (descriptor.dynamic) advanced.append(ui.more('While interacting',
       ui.row('Pause on input', ui.toggle('layout.pauseOnInput', layout.pauseOnInteraction(), on => layout.pauseOnInteraction(on)))));
+    if (advanced.childElementCount) sections.push(advanced);
     body.replaceChildren(...sections);
   }
   render();
@@ -228,16 +231,19 @@ function cameraEditor(ui, h) {
     ui.row('Axis · X / Y / Z', inputAxis));
   const prop = is3D ? 'distance' : 'zoom';
   const panel = ui.part('camera', 'Camera');
-  panel.replaceChildren(panel.firstElementChild,
+  const sections = textNode('div', '', 'dock-sections');
+  const framing = document.createElement('div');
+  framing.append(
     ui.row('Frame', ui.action('Fit network', () => h.requestFrameNetwork({ resetOrientation:false }))),
     ui.row(is3D ? 'Distance' : 'Zoom', numberControl(ui, 'camera.' + prop, pose[prop], {min:0.001, sliderMin:is3D ? 1 : 0.05, sliderMax:is3D ? 10000 : 15, scale:'log', step:'any'},
       value => h.setCameraPose({ [prop]: value }))),
-    cameraToggle('Keep graph in view', 'autoFit'),
-    ui.more('Framing & transitions',
+    cameraToggle('Keep graph in view', 'autoFit'));
+  sections.append(framing, ui.more('Framing & transitions',
       cameraNumber('Fit interval (ms)', 'autoFitIntervalMs', controls.autoFitIntervalMs ?? 900, {min:100, max:5000, step:100}),
       cameraToggle('Animate moves', 'animation'),
       cameraNumber('Duration (ms)', 'animationDurationMs', controls.animationDurationMs ?? 520, {min:0, sliderMax:2000, step:10})),
     orbit);
+  panel.replaceChildren(panel.firstElementChild,sections);
   return [panel];
 }
 
@@ -328,12 +334,16 @@ export function figureView(ui, h) {
   const format = ui.segment('figure.format', [['png','PNG'],['svg','SVG']], defaults.format, refresh);
   const filename = ui.text('figure.baseName', defaults.baseName);
   const main = ui.group('Save figure', ui.row('File type', format), svg, select('Size', 'preset', presets), custom,
-    ui.row('File name', filename), preview, ui.row('Output', status), download, errors);
+    ui.row('File name', filename));
+  const result = textNode('div', '', 'figure-preview-column');
+  result.append(preview, ui.row('Output', status), download, errors);
   const layers = ui.more('Layers & background', toggle('Labels','includeLabels'), toggle('Legends','includeLegends'),
     number('Legend scale','legendScale',{min:0.01,sliderMax:4,step:0.1}), toggle('Respect panel margins','includeInterface'),
     toggle('Transparent background','transparentBackground'), alpha);
   const quality = ui.more('Resolution & framing', select('Supersampling','supersampling',[[1,'1×'],[2,'2×'],[4,'4×']]),
     ui.row('Show crop on graph', frame));
   requestAnimationFrame(() => { if (preview.isConnected) refresh(); });
-  return [main,layers,quality];
+  const advanced = document.createElement('div');
+  advanced.append(layers,quality);
+  return [main,result,advanced];
 }

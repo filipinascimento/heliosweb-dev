@@ -56,8 +56,10 @@ In the second review, Fable suggested handing the notebook to a first-time contr
 
 ## Attached panel geometry and controls
 
-The bottom dock spans the workspace from the navigation rail to the right edge. Adding a second panel divides that row. Drag its top seam to adjust the height, or focus the separator and use the up and down arrows. Side panels stack above the seam. Short panels hug their content and longer lists scroll. Floating panels have a rounded frame. A docked panel shares a square seam with its neighbours.
+Top and bottom rows initially span the workspace from the navigation rail to the right edge. Adding a second panel divides that row. Drag or click its left or right grip to stop beside that side dock. Side docks each have one width grip shared by the entire stack. Drag its top seam to adjust the height, or focus the separator and use the up and down arrows. Side panels stack above the seam. Short panels hug their content and longer lists scroll. Floating panels have a rounded frame. A docked panel shares a square seam with its neighbours.
 
 When a tab strip would clip its labels, illustrated tabs divide the width and expose their names on hover or keyboard focus. The 2D/3D control takes one tab stop. Studio uses the display label “U. Integer” everywhere an unsigned integer appears.
 
-Arrange → Blur panel backgrounds changes a browser preference. A host can choose the startup surface with `?panelSurface=glass` or `?panelSurface=solid`. Without a preference or a URL override, Studio follows the system’s reduced-transparency setting.
+Arrange → Blur panel backgrounds changes a browser preference. A host can choose the startup surface with `?panelSurface=glass` or `?panelSurface=solid`. Without a preference or a URL override, Studio follows the system’s reduced-transparency setting. The glass surface uses the Helios UI dark panel tint at 72% opacity with 14 px of backdrop blur. To customize an embedded Studio before or after startup, import `configurePanelSurface` from `./panel-surface.js` and call `configurePanelSurface({ mode: 'glass', blurPx: 10, opacity: 0.8 }, studioElement)`. The supported modes are `auto`, `glass`, and `solid`.
+
+In Shading, **Light from** locates the source relative to the camera. Positive X points right, positive Y points up, and positive Z faces the viewer. The arrow begins on the illuminated side and points toward the node, showing incoming light. Drag the base to move the source. The controls pass the source vector directly to the Helios renderer.

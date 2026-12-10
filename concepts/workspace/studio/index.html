@@ -14,6 +14,8 @@
     <link rel="stylesheet" href="./analysis.css" />
     <link rel="stylesheet" href="./data-table.css" />
     <link rel="stylesheet" href="./dock-surfaces.css" />
+    <link rel="stylesheet" href="./dock-resize.css" />
+    <link rel="stylesheet" href="./horizontal-panels.css" />
   </head>
   <body>
     <main id="studio">
@@ -46,6 +48,7 @@
         </div>
         <button id="save" class="save" aria-label="Save workspace" title="Save workspace (⌘/Ctrl S)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 3h12l3 3v15H4V3z M8 3v6h8V3 M8 20v-7h8v7"/></svg><span id="save-label">Save</span></button>
       </aside>
+      <div id="top" class="dock" aria-label="Top dock"></div>
       <div id="left" class="dock" aria-label="Left dock"></div>
       <section id="canvas-area" aria-label="Network canvas">
         <div id="graph"></div>

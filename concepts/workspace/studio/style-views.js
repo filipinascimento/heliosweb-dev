@@ -110,7 +110,7 @@ function pair(ui, prefix, first, last) {
 }
 
 function mapping(ui, h, tab) {
-  const root = document.createElement('div');
+  const root = el('div', null, 'mapping-editor');
   const scope = { nodes: 'node', edges: 'edge', labels: 'label' }[tab];
   const prefix = 'style.' + tab;
   const names = fields(h, tab);
@@ -548,7 +548,9 @@ function labelAppearance(ui, h) {
   const visibility = ui.segment('style.labels.display.visibility', ['Off', ['Auto labels', 'Auto'], 'Selected only'], initial, sync);
   visibility.setAttribute('aria-controls', related.id);
   function addSettings() {
-    related.append(
+    related.classList.add('dock-sections');
+    const appearance = el('div');
+    appearance.append(
       r.s(
         'Text source',
         'source',
@@ -575,8 +577,8 @@ function labelAppearance(ui, h) {
         r.s('Stability', 'stability', presets, 'Balanced'),
         r.s('Responsiveness', 'responsiveness', presets, 'Balanced'),
       ),
-      mapping(ui, h, 'labels'),
     );
+    related.append(appearance, mapping(ui, h, 'labels'));
   }
   sync(visibility.value);
   return ui.group('Label display', ui.row('Visibility', visibility), related);
@@ -603,7 +605,7 @@ function density(ui, h) {
     return info.dimension === 1 && [1, 2, 3, 4, 5, 9, 10].includes(info.type);
   });
   const choices = [...new Set(['Uniform', 'Degree', ...attributes])];
-  const root = document.createElement('div');
+  const root = el('div', null, 'dock-sections');
   function draw() {
     const against = ui.get('style.density.against', 'None');
     const mode = ui.get('style.density.mode', 'Difference');
@@ -688,13 +690,17 @@ function legends(ui, h) {
   if (ui.parts.has('legends')) return ui.parts.get('legends');
   const r = rows(ui, 'style.legends');
   const settings = el('div');
-  settings.append(
+  settings.classList.add('dock-sections');
+  const channels = el('div');
+  channels.append(
     r.t('Node colors', 'nodes', true),
     r.t('Edge colors', 'edges', false),
     r.t('Node sizes', 'size', false),
     r.t('Edge widths', 'width', false),
     r.t('Label colors', 'labels', false),
     r.t('Density', 'density', true),
+  );
+  settings.append(channels,
     ui.more(
       'Placement & text',
       r.t('Avoid docks', 'dock', true),
@@ -835,10 +841,14 @@ export function sceneView(tab, ui, h) {
       const initial = h.shadedLightDirection();
       const saved = String(ui.get('scene.direction', initial)).split(',').map(Number);
       if (saved.length === 3 && saved.every(Number.isFinite) && Math.hypot(...saved) > 0) h.shadedLightDirection(saved);
-      return [
+      const lighting = el('div');
+      lighting.append(
         lightDirection(ui, initial, vector => h.shadedLightDirection(vector)),
         tint('Light color', 'light', 'shadedLightColor'),
         amount('Diffuse intensity', 'diffuse', 'shadedDiffuseStrength', { min: 0, sliderMax: 2, step: 0.02 }),
+      );
+      return [
+        lighting,
         ui.more('Material & targets',
           target('Shade nodes', 'shadeNodes', 'shadedNodes'),
           target('Shade edges', 'shadeEdges', 'shadedEdges'),
@@ -861,9 +871,13 @@ export function sceneView(tab, ui, h) {
       const syncMode = () => { fast.hidden = h.ambientOcclusionMode() !== 'fast'; };
       mode.addEventListener('change', syncMode);
       syncMode();
-      return [
+      const shadows = el('div');
+      shadows.append(
         amount('Strength', 'strength', 'ambientOcclusionStrength', { min: 0, sliderMax: 5, step: 0.05 }),
         amount('Radius', 'radius', 'ambientOcclusionRadius', { min: 1, sliderMax: 100, step: 0.1 }),
+      );
+      return [
+        shadows,
         ui.more('Sampling & targets', mode,
           choice('Quality', 'quality', 'ambientOcclusionQuality', ['Low','Medium','High','Ultra'].map(name => [name.toLowerCase(), name])),
           target('Include nodes', 'aoNodes', 'ambientOcclusionNodes'),

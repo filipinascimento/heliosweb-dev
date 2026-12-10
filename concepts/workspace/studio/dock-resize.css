@@ -1,0 +1,55 @@
+.dock-resizers {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 4;
+}
+.dock-resizer {
+  display: none;
+}
+@media (min-width: 801px) {
+  .dock-resizer:not([hidden]) {
+    display: grid;
+    place-items: center;
+    position: absolute;
+    pointer-events: auto;
+    touch-action: none;
+    user-select: none;
+    -webkit-user-select: none;
+  }
+  .dock-resizer[aria-orientation='vertical'] {
+    width: 8px;
+    cursor: ew-resize;
+  }
+  .dock-resizer[aria-orientation='horizontal'] {
+    height: 8px;
+    cursor: ns-resize;
+  }
+  .dock-resizer[data-side='left'] {
+    transform: translateX(-100%);
+  }
+  .dock-resizer[data-side='top'] {
+    transform: translateY(-100%);
+  }
+  .dock-resizer::after {
+    content: '';
+    border-radius: 2px;
+    background: #526675;
+    pointer-events: none;
+  }
+  .dock-resizer[aria-orientation='vertical']::after {
+    width: 2px;
+    height: min(32px, 65%);
+  }
+  .dock-resizer[aria-orientation='horizontal']::after {
+    width: min(32px, 65%);
+    height: 2px;
+  }
+  .dock-resizer:is(:hover, :focus-visible, :active)::after {
+    background: var(--cyan);
+  }
+  .dock-resizer:focus-visible {
+    outline: 1px solid var(--cyan);
+    outline-offset: -1px;
+  }
+}

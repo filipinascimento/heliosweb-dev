@@ -1,0 +1,33 @@
+/* Dock contents respond to their own width, including when several panels share a row. */
+@media (min-width: 801px) {
+  .module:is([data-dock=top], [data-dock=bottom]) > .module-content {
+    container: horizontal-panel / inline-size;
+  }
+}
+@container horizontal-panel (min-width: 580px) {
+  .dock-sections:not([hidden]),
+  .module[data-key=scene] .toolbody,
+  .module:is([data-key=shading],[data-key=occlusion]) .effect-settings:not([hidden]),
+  .module[data-key=style]:is([data-tab=nodes],[data-tab=edges]) .toolbody,
+  .module[data-key=explore]:is([data-tab=states],[data-tab=select]) .toolbody,
+  .module[data-key=data][data-tab=network] .toolbody,
+  .module[data-key=workspace][data-tab=contents] .toolbody,
+  .module[data-key=output][data-tab=figure] .toolbody {
+    display:grid;
+    grid-template-columns:repeat(auto-fit,minmax(275px,1fr));
+    gap:9px 20px;
+    align-items:start;
+  }
+  .dock-sections > *, .toolbody > * {min-width:0;}
+  .dock-sections > .control-group, .toolbody > .control-group {border-bottom:0;}
+  .mapping-editor {display:contents;}
+  .dock-sections > :only-child {max-width:38rem;}
+  .figure-preview-column .figure-preview-image {width:100%;height:auto;max-height:210px;object-fit:contain;}
+  .workspace-measures {margin-block:0;}
+  .analysis-output:has(.analysis-result:empty):has(.analysis-recent:empty) {display:none;}
+  .dock-sections .analysis-result:not(:empty) {border-top:0;padding-top:0;}
+  .module[data-key=explore][data-tab=inspect] .toolbody > .control-group,
+  .module[data-key=data][data-tab=fields] .toolbody > .control-group > .control-row,
+  .module[data-key=style] .toolbody > .control-group > .control-row,
+  .module[data-key=filters] .toolbody > section > .choice-strip {max-width:36rem;}
+}

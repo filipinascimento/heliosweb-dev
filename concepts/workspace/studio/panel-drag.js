@@ -1,5 +1,5 @@
 // The preview uses the same dock and insertion point as the eventual drop.
-export function enablePanelDragging(panel, header, { place, commit, focus }) {
+export function enablePanelDragging(panel, header, { place, commit, focus, rowBounds }) {
   header.title = 'Drag to dock or float';
   header.addEventListener('pointerdown', (start) => {
     if (
@@ -22,11 +22,11 @@ export function enablePanelDragging(panel, header, { place, commit, focus }) {
     const layer = document.createElement('div');
     layer.className = 'dock-guide';
     layer.setAttribute('aria-hidden', 'true');
-    const zones = ['left', 'right', 'bottom'].map((side) => {
+    const zones = ['top','bottom','left','right'].map((side) => {
       const marker = document.createElement('span');
       marker.className = 'dock-mark';
       marker.dataset.side = side;
-      marker.textContent = { left: 'Dock left', right: 'Dock right', bottom: 'Dock below' }[side];
+      marker.textContent = { left: 'Dock left', right: 'Dock right', top: 'Dock above', bottom: 'Dock below' }[side];
       layer.append(marker);
       return { side, marker, host: document.getElementById(side) };
     });
@@ -72,6 +72,7 @@ export function enablePanelDragging(panel, header, { place, commit, focus }) {
         hit?.side ??
         (y >= innerHeight - 58
           ? 'bottom'
+          : y <= 48 ? 'top'
           : x < screen.left + 80
             ? 'left'
             : x > screen.right - 80
@@ -89,7 +90,7 @@ export function enablePanelDragging(panel, header, { place, commit, focus }) {
       preview.hidden = !target;
       if (!target) return;
       const host = target.host,
-        horizontal = side === 'bottom';
+        horizontal = side === 'bottom' || side === 'top';
       const children = [...host.children];
       before =
         children.find((child) => {
@@ -100,17 +101,18 @@ export function enablePanelDragging(panel, header, { place, commit, focus }) {
       const last = children.at(-1)?.getBoundingClientRect();
       const hostBox = host.getBoundingClientRect();
       const available = document.getElementById('canvas-area').getBoundingClientRect();
-      const width = horizontal ? available.width : Math.min(panel.width, available.width * .42,
+      const row = horizontal ? rowBounds(side) : null;
+      const width = horizontal ? row.width : Math.min(panel.width, available.width * .42,
         innerWidth <= 1180 ? innerWidth * .29 : Infinity);
       const height = horizontal
-        ? hostBox.height || Math.min(panel.box.scrollHeight, parseFloat(host.style.getPropertyValue('--bottom-height')) || innerHeight * .34, innerHeight * .5)
+        ? hostBox.height || Math.min(panel.box.scrollHeight, parseFloat(host.style.getPropertyValue('--row-height')) || innerHeight * .34, innerHeight * .5)
         : Math.min(panel.box.offsetHeight, available.height);
       // An empty bottom dock spans the graph. An occupied dock shows its insertion seam.
       const left = horizontal
-        ? (next?.left ?? (last ? last.right - 4 : available.left))
+        ? (next?.left ?? (last ? last.right - 4 : row.left))
         : (last ? hostBox.left : side === 'left' ? available.left : available.right - width);
       const top = horizontal
-        ? innerHeight - height
+        ? (side === 'top' ? 0 : innerHeight - height)
         : (next?.top ?? (last ? Math.min(last.bottom, available.bottom - 4) : available.top));
       hint.style.left = Math.max(available.left + 4, Math.min(available.right - 115, left + 12)) + 'px';
       hint.style.top = Math.max(4, Math.min(innerHeight - 32, top + 7)) + 'px';
@@ -163,47 +165,4 @@ export function enablePanelDragging(panel, header, { place, commit, focus }) {
     });
     listen('blur', () => finish(true));
   });
-}
-
-export function addWidthHandle(panel, resize, done) {
-  const handle = document.createElement('div');
-  handle.className = 'dock-width';
-  handle.tabIndex = 0;
-  handle.setAttribute('role', 'separator');
-  handle.setAttribute('aria-orientation', 'vertical');
-  handle.setAttribute('aria-label', 'Resize dock');
-  handle.setAttribute('aria-valuemin', '240');
-  handle.setAttribute('aria-valuemax', '650');
-  handle.title = 'Drag to resize dock';
-  panel.box.append(handle);
-  handle.onpointerdown = (start) => {
-    if (!start.isPrimary || start.button !== 0) return;
-    start.preventDefault();
-    handle.setPointerCapture(start.pointerId);
-    const below = panel.dock === 'bottom';
-    const first = below ? panel.box.offsetHeight : panel.box.getBoundingClientRect().width;
-    const original = below ? first : panel.width;
-    const scale = panel.dock === 'right' ? -1 : 1;
-    handle.onpointermove = (e) => {
-      if (e.pointerId === start.pointerId)
-        resize(panel, first + (below ? start.clientY - e.clientY : scale * (e.clientX - start.clientX)));
-    };
-    const end = (e) => {
-      if (e.pointerId !== start.pointerId) return;
-      if (e.type === 'pointercancel') resize(panel, original);
-      handle.onpointermove = handle.onpointerup = handle.onpointercancel = null;
-      done();
-    };
-    handle.onpointerup = handle.onpointercancel = end;
-  };
-  handle.onkeydown = (e) => {
-    const below = panel.dock === 'bottom';
-    const keys = below ? ['ArrowDown', 'ArrowUp'] : ['ArrowLeft', 'ArrowRight'];
-    const d = e.key === keys[0] ? -1 : e.key === keys[1] ? 1 : 0;
-    if (!d) return;
-    e.preventDefault();
-    resize(panel, (below ? panel.box.offsetHeight : panel.width) + d * (panel.dock === 'right' ? -1 : 1) * (e.shiftKey ? 1 : 16));
-    done();
-  };
-  return handle;
 }

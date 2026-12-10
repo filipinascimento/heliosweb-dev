@@ -1,0 +1,94 @@
+// Usage: ENGINE=webkit node tests/horizontal-panels.mjs <site origin> <Helios Web checkout>
+import assert from 'node:assert/strict';
+import { createRequire } from 'node:module';
+import { resolve } from 'node:path';
+
+const [origin, checkout] = process.argv.slice(2);
+const engine = process.env.ENGINE ?? 'chromium';
+const engines = createRequire(resolve(checkout, 'package.json'))('playwright');
+const browser = await engines[engine].launch(engine === 'chromium' ? {args:['--enable-unsafe-swiftshader']} : {});
+try {
+  const page = await browser.newPage({viewport:{width:1366,height:900}});
+  const errors = [];
+  page.on('pageerror',e=>errors.push(e.message));
+  page.setDefaultTimeout(8000);
+  await page.goto(new URL('/concepts/workspace/studio/?renderer=webgl',origin).href);
+  await page.locator('body[data-ready]').waitFor();
+  async function open(key, label) {
+    await page.locator('#nav').getByRole('button',{name:label,exact:true}).click();
+    return page.locator('.module[data-key='+key+']');
+  }
+  async function place(panel, target) {
+    await panel.locator('.place').click();
+    await page.getByRole('button',{name:target,exact:true}).click();
+  }
+  async function close(panel) { await panel.getByRole('button',{name:/^Close /}).click(); }
+  async function columns(...items) {
+    const bounds = await Promise.all(items.map(item=>item.boundingBox()));
+    for(let i=1;i<bounds.length;i++) {
+      assert.ok(Math.abs(bounds[0].y - bounds[i].y) <= 10, 'Sections must start in the same row');
+      assert.ok(bounds[i].x >= bounds[i-1].x+bounds[i-1].width-1, 'Independent section must have its own column');
+    }
+  }
+  const scene = await open('scene','Scene & effects');
+  await place(scene,'Attach below graph');
+  const groups = scene.locator('.toolbody > section');
+  const [canvas,shading,shadows] = [groups.nth(0),groups.nth(1),groups.nth(2)];
+  await columns(canvas,shading,shadows);
+  await scene.getByRole('switch',{name:'Enable shading'}).check();
+  await columns(canvas,shading,shadows);
+  await place(scene,'Attach above graph');
+  await columns(canvas,shading,shadows);
+  await shading.getByRole('button',{name:'Open Shading as a separate panel'}).click();
+  const detached = page.locator('.module[data-key=shading]');
+  await place(detached,'Attach below graph');
+  await columns(detached.locator('.effect-settings > div'),detached.locator('.effect-settings > details'));
+  await close(detached);
+  await place(scene,'Attach below graph');
+  await scene.getByRole('tab',{name:'Rendering'}).click();
+  await columns(canvas,shading);
+  // Two panels in the same dock may independently cross the column threshold.
+  const data = await open('data','Network data');
+  await place(data,'Attach below graph');
+  await page.setViewportSize({width:960,height:800});
+  const first = await canvas.boundingBox(), second = await shading.boundingBox();
+  assert.ok(second.y >= first.y+first.height-1 && Math.abs(first.x-second.x)<1);
+  await page.setViewportSize({width:1366,height:900});
+  await close(scene);
+  for (const name of ['Nodes','Edges']) {
+    await data.getByRole('tab',{name}).click();
+    const bounds = await data.locator('.sheet-viewport').boundingBox();
+    const available = await data.locator('.toolbody').boundingBox();
+    assert.ok(bounds.width >= available.width-3, name+ ' table should fill the panel');
+  }
+  await close(data);
+  const mapping = await open('style','Mapping & style');
+  await place(mapping,'Attach below graph');
+  const board = mapping.locator('studio-map-board');
+  await columns(board,mapping.locator('.mapping-editor > .control-group'),mapping.locator('.toolbody > .control-group'));
+  await mapping.getByRole('tab',{name:'Density'}).click();
+  await mapping.getByRole('switch',{name:'Show density'}).check();
+  const density = mapping.locator('#style-density-show-settings');
+  await columns(density.locator(':scope > section').first(),density.locator(':scope > section').nth(1));
+  await close(mapping);
+  const motion = await open('motion','Layout & camera');
+  await place(motion,'Attach below graph');
+  await motion.getByRole('button',{name:'Run force layout'}).click();
+  const sections = motion.locator('.dock-sections').first().locator(':scope > *');
+  await columns(sections.nth(0),sections.nth(1),sections.nth(2));
+  await motion.getByRole('tab',{name:'Camera'}).click();
+  const camera = motion.locator('[data-section=camera] .dock-sections').locator(':scope > *');
+  await columns(camera.nth(0),camera.nth(1),camera.nth(2));
+  await close(motion);
+  const result=await open('output','Export');
+  await place(result,'Attach below graph');
+  await columns(result.locator('.toolbody > section'),result.locator('.figure-preview-column'),result.locator('.toolbody > div').last());
+  await result.locator('.figure-preview-image[src]').waitFor();
+  await page.setViewportSize({width:390,height:844});
+  const form = await result.locator('.toolbody > section').boundingBox();
+  const preview=await result.locator('.figure-preview-column').boundingBox();
+  assert.ok(preview.y >= form.y+form.height-1);
+  assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth),390);
+  assert.deepEqual(errors,[]);
+  console.log(engine + ': wide sections, shared dock, advanced controls, full-width tables and phone layout passed.');
+} finally { await browser.close(); }

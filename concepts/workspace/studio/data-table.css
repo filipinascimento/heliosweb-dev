@@ -48,7 +48,7 @@
   gap: 6px;
   font-variant-numeric: tabular-nums;
 }
-#bottom .sheet-viewport {
+:is(#top,#bottom) .sheet-viewport {
   height: min(var(--sheet-height), 23dvh);
 }
 @media (max-width: 800px) {
@@ -58,4 +58,38 @@
   body[data-sheet='tall'] .sheet-viewport {
     height: min(var(--sheet-height), 48dvh);
   }
+}
+
+/* Counts navigate to the corresponding data sheet. File commands sit on their own row. */
+.network-summary {
+  display:flex;
+  flex-wrap:wrap;
+  justify-content:flex-start;
+  align-items:stretch;
+  gap:4px clamp(12px,3vw,26px);
+}
+.network-stat {
+  display:flex;
+  flex-direction:column;
+  justify-content:center;
+  align-items:flex-start;
+  gap:3px;
+  margin:0;
+  padding:2px 0;
+  line-height:1.2;
+}
+.network-stat > span {color:var(--muted);font-size:12px;}
+.network-stat > strong {font-size:14px;font-weight:580;font-variant-numeric:tabular-nums;}
+.network-count {min-width:44px;min-height:38px;background:transparent;border:0;border-radius:3px;text-align:start;}
+.network-count > strong {color:#aed8e5;}
+.network-count > strong::after {
+  content:'';display:inline-block;width:5px;height:5px;
+  border-block-start:1.5px solid currentColor;border-inline-end:1.5px solid currentColor;
+  transform:translateY(-1px) rotate(45deg);margin-inline:5px 2px;
+}
+.network-count:is(:hover,:focus-visible) > strong {text-decoration:underline;text-underline-offset:3px;}
+.toolbody .network-files {display:flex;align-items:center;justify-content:flex-start;gap:6px;margin:8px 0 2px;}
+.toolbody .network-files > button {flex:0 0 auto;width:auto;min-height:30px;}
+@media(max-width:800px),(pointer:coarse) {
+  .network-count,.toolbody .network-files > button {min-height:44px;}
 }

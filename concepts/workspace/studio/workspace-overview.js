@@ -28,7 +28,9 @@ function nameField(label, value, commit, notice) {
 }
 
 export function workspaceOverview(body, {doc, network, rename, changed, notice, arrangements, recovery, signal}) {
-  body.append(nameField('Workspace name',doc.name,rename,notice));
+  const namesGroup = el('div');
+  body.append(namesGroup);
+  namesGroup.append(nameField('Workspace name',doc.name,rename,notice));
   if (network) {
     const names = network.getNetworkAttributeNames();
     const textual = key => names.includes(key) && network.getNetworkAttributeInfo(key).type === AttributeType.String;
@@ -36,7 +38,7 @@ export function workspaceOverview(body, {doc, network, rename, changed, notice, 
       || ['title','name','_studio_network_name'].find(key => !names.includes(key));
     if (nameKey) {
       const title = textual(nameKey) ? network.getNetworkStringAttribute(nameKey) : '';
-      body.append(nameField('Network name',title || '',name => {
+      namesGroup.append(nameField('Network name',title || '',name => {
         network.networkAttribute(nameKey,name,{type:'string'});
         changed();
       },notice));
@@ -59,5 +61,7 @@ export function workspaceOverview(body, {doc, network, rename, changed, notice, 
     network.on('topology:changed',draw,{signal});
     body.append(measures);
   } else body.append(el('p','No network loaded.','meta'));
-  body.append(recovery(),button('Arrange panels…',arrangements));
+  const actions = el('div');
+  actions.append(recovery(),button('Arrange panels…',arrangements));
+  body.append(actions);
 }

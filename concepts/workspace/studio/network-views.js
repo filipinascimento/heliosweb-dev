@@ -105,7 +105,7 @@ function mapCompatible(field) {
   );
 }
 
-export function dataView(tab, ui, h) {
+export function dataView(tab, ui, h, { signal } = {}) {
   const net = h.network;
   if (tab === 'fields') {
     const list = el('div');
@@ -163,27 +163,41 @@ export function dataView(tab, ui, h) {
       ui.more('Display options', ui.row('Internal attributes', hidden)),
     ];
   }
-  const degree = net.nodeCount ? (net.edgeCount * (net.directed ? 1 : 2)) / net.nodeCount : 0;
+  const summary = el('div', null, 'network-summary');
+  summary.setAttribute('role', 'group');
+  summary.setAttribute('aria-label', 'Network summary');
+  const type = el('div', null, 'network-stat');
+  type.append(el('span', 'Type'), el('strong', net.directed ? 'Directed' : 'Undirected'));
+  summary.append(type);
+  const counts = ['nodes', 'edges'].map(tab => {
+    const button = ui.action('', () => ui.show('data', tab), 'network-stat network-count');
+    const value = el('strong');
+    button.append(el('span', capital(tab)), value);
+    summary.append(button);
+    return { button, value, tab };
+  });
+  const mean = el('span');
+  function readCounts() {
+    const { nodeCount, edgeCount } = net;
+    for (const { button, value, tab } of counts) {
+      const n = tab === 'nodes' ? nodeCount : edgeCount;
+      value.textContent = n.toLocaleString();
+      button.setAttribute('aria-label', 'Browse ' + value.textContent + ' ' + (n === 1 ? tab.slice(0, -1) : tab));
+    }
+    mean.textContent = (nodeCount ? edgeCount * (net.directed ? 1 : 2) / nodeCount : 0).toFixed(2);
+  }
+  readCounts();
+  if (signal) net.on('topology:changed', readCounts, { signal });
+  const files = combo(
+    ui.action('Open network…', ui.openNetwork),
+    ui.action('Save network…', () => ui.show('output', 'network')),
+  );
+  files.classList.add('network-files');
   return [
-    ui.group(
-      'Network',
-      ui.row('Type', el('strong', net.directed ? 'Directed' : 'Undirected')),
-      ui.row(
-        'Nodes',
-        ui.action(net.nodeCount.toLocaleString(), () => ui.show('data', 'nodes')),
-      ),
-      ui.row(
-        'Edges',
-        ui.action(net.edgeCount.toLocaleString(), () => ui.show('data', 'edges')),
-      ),
-      combo(
-        ui.action('Open network…', ui.openNetwork),
-        ui.action('Save network…', () => ui.show('output', 'network')),
-      ),
-    ),
+    ui.group('', summary, files),
     ui.more(
       'Network details',
-      ui.row('Mean degree', el('span', degree.toFixed(2))),
+      ui.row(net.directed ? 'Mean out-degree' : 'Mean degree', mean),
       ui.action('Browse attributes', () => ui.show('data', 'fields')),
     ),
   ];
@@ -315,7 +329,7 @@ function ruleBuilder(ui, h, mode, scope, onApply) {
 }
 
 function filters(ui, h) {
-  const inner = el('div');
+  const inner = el('div', null, 'dock-sections');
   const scopeChoice = ui.segment('filter.scope', ['Nodes', 'Edges'], 'Nodes', draw);
   function draw(label = ui.get('filter.scope', 'Nodes')) {
     const scope = label === 'Nodes' ? 'node' : 'edge';
@@ -352,11 +366,9 @@ function filters(ui, h) {
       current.scope,
       (mode) => apply(current.rules, mode),
     );
-    inner.replaceChildren(
-      ...items,
-      ...builder.controls,
-      ui.action('Add filter', () => builder.apply()),
-      ui.more(
+    const editing = el('div');
+    editing.append(...items, ...builder.controls, ui.action('Add filter', () => builder.apply()));
+    inner.replaceChildren(editing, ui.more(
         'Filter scope & components',
         ui.row('Apply to', target),
         ui.row('Minimum component size', min),

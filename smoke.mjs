@@ -148,18 +148,18 @@ try {
   const shading = scene.getByRole('switch',{name:'Enable shading'});
   const shadows = scene.getByRole('switch',{name:'Enable ambient occlusion'});
   assert.ok(!await shading.isChecked() && !await shadows.isChecked());
-  assert.ok(!await scene.getByRole('button',{name:'Aim light direction'}).isVisible());
+  assert.ok(!await scene.getByRole('button',{name:'Set light source direction'}).isVisible());
   assert.ok(!await scene.getByRole('slider',{name:'Radius slider'}).isVisible());
   assert.ok(await scene.evaluate(el => {
     const b = el.getBoundingClientRect();
     return !!document.elementFromPoint(b.x+b.width/2,b.bottom+15)?.closest('#graph');
   }));
   await shading.check();
-  const globe = scene.getByRole('button',{name:'Aim light direction'});
-  const azimuth = scene.getByRole('slider',{name:'Light azimuth'});
-  const startingAngle = await azimuth.inputValue();
+  const globe = scene.getByRole('button',{name:'Set light source direction'});
+  const lightX = scene.getByRole('spinbutton',{name:'Light X',exact:true});
+  const startingX = await lightX.inputValue();
   await globe.press('ArrowRight');
-  assert.notEqual(await azimuth.inputValue(), startingAngle);
+  assert.notEqual(await lightX.inputValue(), startingX);
   await globe.press('Space');
   assert.equal(await globe.getAttribute('data-back'), 'true');
   await shadows.check();
@@ -196,7 +196,7 @@ try {
   assert.equal(await panel('style').getAttribute('data-dock'),'right');
   assert.equal((await panel('style').boundingBox()).width,(await panel('output').boundingBox()).width);
   const sharedWidth = (await panel('output').boundingBox()).width;
-  await panel('style').getByRole('separator',{name:'Resize dock'}).press('ArrowLeft');
+  await page.getByRole('separator',{name:'Resize right dock',exact:true}).press('ArrowLeft');
   assert.equal((await panel('output').boundingBox()).width,sharedWidth+16);
   assert.equal((await panel('style').boundingBox()).width,sharedWidth+16);
   await dragStart();

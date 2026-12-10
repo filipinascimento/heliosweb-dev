@@ -8,7 +8,9 @@ import { getPanel, listPanels, onPanelRegistration } from './panel-registry.js';
 import { icon, tabIcon, el, button, fold } from './catalog.js';
 import { createControls } from './controls.js';
 import { diagnosticsView } from './view-views.js';
-import { enablePanelDragging, addWidthHandle } from './panel-drag.js';
+import { enablePanelDragging } from './panel-drag.js';
+import { mountDockResizers, horizontalDock, dockLimits } from './dock-resize.js';
+import { createRowEnds } from './row-ends.js';
 import { setupPanelSurface } from './panel-surface.js';
 import { mountCanvasTools } from './canvas-tools.js';
 import { mountDataTable } from './data-table.js';
@@ -36,11 +38,12 @@ const panelIcon = id => {
 };
 const panelSurface = setupPanelSurface($('studio'));
 const placements = new Map();
-let bottomHeight;
-function setBottomHeight(value) {
-  bottomHeight = Number.isFinite(value) ? Math.max(96, Math.round(value)) : undefined;
-  if (bottomHeight == null) $('bottom').style.removeProperty('--bottom-height');
-  else $('bottom').style.setProperty('--bottom-height', bottomHeight + 'px');
+const rowEnds = createRowEnds($('studio'), scheduleDraft);
+const rowHeights = {};
+function setRowHeight(side, value) {
+  rowHeights[side] = Number.isFinite(value) ? Math.max(96, Math.round(value)) : undefined;
+  if (rowHeights[side] == null) $(side).style.removeProperty('--row-height');
+  else $(side).style.setProperty('--row-height', rowHeights[side] + 'px');
 }
 // A workspace can be opened and saved before its host loads an optional panel.
 const awaitingRegistration = new Map();
@@ -188,7 +191,8 @@ function arrangeSnapshot() {
     focus: focusKey,
     navExpanded: document.body.classList.contains('nav-expanded'),
     settings: controls.snapshot(),
-    bottomHeight,
+    rowHeights: {...rowHeights},
+    rowEnds: rowEnds.snapshot(),
     placements: [...placements.values()],
     panels: [...document.querySelectorAll('.dock > .module, #floats > .module')]
       .map((box) => panelState(panels.get(box.dataset.key))).concat([...awaitingRegistration.values()]),
@@ -198,7 +202,9 @@ function restore(a) {
   if (!Array.isArray(a?.panels)) return;
   for (const p of [...panels.values()]) hide(p.key);
   placements.clear();
-  setBottomHeight(a.bottomHeight);
+  setRowHeight('bottom',a.rowHeights?.bottom ?? a.bottomHeight);
+  setRowHeight('top',a.rowHeights?.top);
+  rowEnds.restore(a.rowEnds);
   awaitingRegistration.clear();
   controls.restore(a.settings);
   editTools?.(controls.get('inspector.edit',false));
@@ -239,7 +245,7 @@ function setPinned(p, value) {
   p.pin.title = value ? 'Unpin panel' : 'Keep panel open';
 }
 function place(p, dock, x, y) {
-  p.dock = ['left', 'right', 'bottom', 'float'].includes(dock) ? dock : 'right';
+  p.dock = ['left', 'right', 'top', 'bottom', 'float'].includes(dock) ? dock : 'right';
   p.box.classList.toggle('floating', p.dock === 'float');
   p.box.dataset.dock = p.dock;
   const host = $(p.dock === 'float' ? 'floats' : p.dock);
@@ -247,11 +253,6 @@ function place(p, dock, x, y) {
   if (neighbor && ['left', 'right'].includes(p.dock)) p.width = panels.get(neighbor.dataset.key).width;
   host.append(p.box);
   p.box.style.width = p.width + 'px';
-  const below = p.dock === 'bottom';
-  p.resizeHandle.setAttribute('aria-orientation', below ? 'horizontal' : 'vertical');
-  p.resizeHandle.setAttribute('aria-valuemin', below ? 96 : 240);
-  p.resizeHandle.setAttribute('aria-valuemax', below ? Math.floor(innerHeight / 2) : 650);
-  p.resizeHandle.setAttribute('aria-valuenow', below ? Math.round(host.getBoundingClientRect().height) : p.width);
   p.x = x;
   p.y = y;
   p.box.style.left =
@@ -287,16 +288,15 @@ function detach(key) {
   focus(key);
   scheduleDraft();
 }
-function resizeDock(p, width) {
-  if (p.dock === 'bottom') {
-    setBottomHeight(Math.min(width, Math.floor(innerHeight / 2)));
+function resizeDock(p, size) {
+  if (horizontalDock(p.dock)) {
+    setRowHeight(p.dock,size);
     return;
   }
   const group = p.dock === 'float' ? [p] : [...panels.values()].filter(other => other.dock === p.dock);
   for (const member of group) {
-    member.width = Math.max(240, Math.min(650, Math.round(width)));
+    member.width = Math.max(240, Math.min(650, Math.round(size)));
     member.box.style.width = member.width + 'px';
-    member.resizeHandle.setAttribute('aria-valuenow', member.width);
   }
 }
 function placement(p) {
@@ -306,6 +306,7 @@ function placement(p) {
   for (const [dest, name] of [
     ['left', 'Attach left'],
     ['right', 'Attach right'],
+    ['top', 'Attach above graph'],
     ['bottom', 'Attach below graph'],
     ['float', 'Float on canvas'],
   ]) {
@@ -331,16 +332,16 @@ function placement(p) {
   );
   const size = el('input');
   size.type = 'range';
-  const below = p.dock === 'bottom';
-  size.min = below ? 96 : 240;
-  size.max = below ? Math.floor(innerHeight / 2) : 650;
-  size.value = below ? $('bottom').offsetHeight : p.width;
-  size.setAttribute('aria-label', below ? 'Dock height' : 'Panel width');
+  const rowDock = horizontalDock(p.dock);
+  [size.min,size.max] = dockLimits($('studio'),p.dock);
+  size.value = rowDock ? $(p.dock).offsetHeight : p.width;
+  size.setAttribute('aria-label', rowDock ? 'Dock height' : p.dock==='float' ? 'Panel width' : 'Dock width');
   size.oninput = () => {
     resizeDock(p,Number(size.value));
     scheduleDraft();
   };
-  body.append(heading(below ? 'Height' : 'Width'), size);
+  body.append(heading(rowDock ? 'Height' : 'Width'), size);
+  if (['top','bottom'].includes(p.dock)) body.append(...rowEnds.options(p.dock));
   const siblings = [...p.box.parentElement.children];
   if (p.dock !== 'float' && siblings.length > 1) {
     const order = (earlier) => {
@@ -434,9 +435,8 @@ function openPanel(key, tab) {
     sizeSheet.title = 'Change sheet height';
     sizeSheet.setAttribute('aria-label', 'Change sheet height');
     header.append(panelIcon(key), el('h1', spec.name), sizeSheet, pin, menu, x);
-    enablePanelDragging(p,header,{ place, focus, commit:moved => {setPinned(moved,true); scheduleDraft();} });
+    enablePanelDragging(p,header,{ place, focus, rowBounds:rowEnds.bounds, commit:moved => {setPinned(moved,true); scheduleDraft();} });
     box.append(header, tabs, content);
-    p.resizeHandle = addWidthHandle(p,resizeDock,scheduleDraft);
     tabs.hidden = Object.keys(spec.tabs).length < 2;
     place(p, saved?.dock || 'right', saved?.x, saved?.y);
     for (const [id, label] of Object.entries(spec.tabs)) {
@@ -652,23 +652,18 @@ function workspaceView(body, tab, signal) {
       notice, arrangements:arrangementsMenu, recovery:recoveryToggle, signal,
     });
   } else if (tab === 'import') {
-    body.append(
-      actions(
-        button('Import node & edge tables…', () =>
-          openTableImport(),
-        ),
-        button('Generate network…', () =>
-          openGenerator(),
-        ),
-      ),
-      heading('Network file'),
-      button('Open a network…', openNetwork),
-      el('p', 'XNet, BXNet, ZXNet, GML or GT.', 'meta'),
-      heading('Workspace file'),
-      button('Open a workspace…', pickWorkspace),
-      heading('Create'),
-      button('New network…', newDialog),
+    const sections = el('div', null, 'dock-sections');
+    sections.append(
+      controls.group('Network file',button('Open a network…', openNetwork),
+        el('p', 'XNet, BXNet, ZXNet, GML or GT.', 'meta')),
+      controls.group('Workspace file',button('Open a workspace…', pickWorkspace)),
+      controls.group('Create',actions(
+        button('Import node & edge tables…',openTableImport),
+        button('Generate network…',openGenerator),
+        button('New network…',newDialog),
+      )),
     );
+    body.append(sections);
   } else {
     body.append(heading('Saved revisions'));
     if (doc) {
@@ -835,24 +830,33 @@ async function start() {
   controls.inspectField = inspectField;
   editTools = mountCanvasTools(h,show);
   const desktop = matchMedia('(min-width:801px)');
+  const memberOf = side => [...panels.values()].find(p => p.dock===side);
+  const grips = mountDockResizers($('studio'), {
+    requestedSize: side => horizontalDock(side) ? rowHeights[side] : memberOf(side)?.width,
+    resize: (side,size) => { const p=memberOf(side); if(p) resizeDock(p,size); },
+    commit: scheduleDraft,
+  });
   const updateInsets = () => {
     const gap = 8;
     const extent = id => desktop.matches ? $(id).getBoundingClientRect().width : 0;
     const right = extent('right'), left = extent('left');
+    $('studio').style.setProperty('--left-width', left + 'px');
+    $('studio').style.setProperty('--right-width', right + 'px');
     const canvas = $('canvas-area');
     canvas.style.setProperty('--tool-left', left + 'px');
     canvas.style.setProperty('--tool-right', right + 'px');
-    for (const panel of panels.values()) {
-      if (panel.dock === 'bottom') {
-        panel.resizeHandle.setAttribute('aria-valuenow', $('bottom').offsetHeight);
-        panel.resizeHandle.setAttribute('aria-valuemax', Math.floor(innerHeight / 2));
-      }
-    }
+    grips.update();
     h.overlayInsets({ top:8, left, right:right + canvas.querySelector('.canvas-tool-corner').offsetWidth + gap, bottom:0 });
   };
-  const dockObserver = new ResizeObserver(updateInsets);
-  for (const id of ['left', 'right', 'bottom']) dockObserver.observe($(id));
-  desktop.addEventListener('change', updateInsets);
+  // A side measurement can resize both rows. Update after the observer pass.
+  let dockFrame = 0;
+  function scheduleInsets() {
+    if (dockFrame) return;
+    dockFrame = requestAnimationFrame(() => { dockFrame = 0; updateInsets(); });
+  }
+  const dockObserver = new ResizeObserver(scheduleInsets);
+  for (const id of ['left', 'right', 'top', 'bottom', 'canvas-area', 'library']) dockObserver.observe($(id));
+  desktop.addEventListener('change', scheduleInsets);
   renderNavigation();
   onPanelRegistration(() => {
     for (const [key,item] of awaitingRegistration) {

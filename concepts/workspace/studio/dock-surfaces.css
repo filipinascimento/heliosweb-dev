@@ -16,21 +16,6 @@
 }
 :is(.map-field-list, .sheet-wrap) { padding-inline-start: 3px; }
 
-@media (min-width: 801px) {
-  #bottom .dock-width {
-    position: absolute;
-    display: block;
-    inset: 0 0 auto;
-    height: 6px;
-    cursor: ns-resize;
-    touch-action: none;
-  }
-  #bottom .dock-width::after, #bottom .dock-width:is(:hover, :focus-visible)::after {
-    inset: 1px auto auto calc(50% - 14px);
-    width: 28px;
-    height: 2px;
-  }
-}
 @media (max-width: 800px) {
   #studio :is(.dock, #floats) > .module {
     border: 0;
@@ -40,13 +25,19 @@
   }
 }
 
-/* Backdrop filtering is restricted to panel surfaces. The graph retains its own canvas. */
+/* Match the original dark helios-ui-panel material. Keep the header part of the same
+   surface so a graph under the title is filtered exactly once. */
 #studio[data-panel-surface=glass] .module:not(.moving) {
-  background-color: rgb(21 27 35 / 83%);
-  -webkit-backdrop-filter: blur(14px);
-  backdrop-filter: blur(14px);
+  background: rgb(12 14 18 / var(--studio-panel-opacity, .72));
+  -webkit-backdrop-filter: blur(var(--studio-panel-blur, 14px));
+  backdrop-filter: blur(var(--studio-panel-blur, 14px));
 }
-#studio[data-panel-surface=glass] .module-head { background-color: rgb(34 44 56 / 76%); }
+#studio[data-panel-surface=glass] .module-head { background: transparent; }
+#studio[data-panel-surface=solid] .module {
+  background: var(--surface);
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
 .panel-surface-setting {
   display: flex;
   align-items: center;
