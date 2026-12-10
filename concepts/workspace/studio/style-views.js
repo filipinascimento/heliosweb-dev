@@ -1,5 +1,5 @@
 import { el } from './catalog.js';
-import { AttributeType } from '/docs/assets/vendor/helios/helios-network.js';
+import { attributeTypeLabel } from './attribute-types.js';
 import { lightDirection } from './light-direction.js';
 import { palettePicker } from './palette-picker.js';
 import { mappingBoard } from './mapping-board.js';
@@ -185,9 +185,8 @@ function mapping(ui, h, tab) {
   }
   function attributeOptions(attr) {
     const info = getInfo(attr);
-    const type = Object.entries(AttributeType).find(([, value]) => value === info.type)?.[0] ?? 'Other';
     const controls = [
-      ui.row('Data type', el('span', info.dimension > 1 ? type + ' × ' + info.dimension : type)),
+      ui.row('Data type', el('span', attributeTypeLabel(info.type, info.dimension))),
     ];
     const mapped = el('div', null, 'actions');
     const destinations = el('select');
@@ -546,7 +545,7 @@ function labelAppearance(ui, h) {
     related.hidden = value === 'Off';
     if (!related.hidden && !related.childElementCount) addSettings();
   }
-  const visibility = ui.select('style.labels.display.visibility', Object.keys(modes), initial, sync);
+  const visibility = ui.segment('style.labels.display.visibility', ['Off', ['Auto labels', 'Auto'], 'Selected only'], initial, sync);
   visibility.setAttribute('aria-controls', related.id);
   function addSettings() {
     related.append(
@@ -819,7 +818,7 @@ export function sceneView(tab, ui, h) {
   return [
     ui.group(
       'Canvas',
-      r.seg('Dimension', 'dim', ['2D', '3D'], mode.toUpperCase(), value => h.setMode(value.toLowerCase())),
+      ui.row('Dimension', ui.modeSwitch('scene.dim', ['2D', '3D'], mode.toUpperCase(), value => h.setMode(value.toLowerCase()))),
       tint('Background', 'background', 'background'),
       choice('Blending', 'blend', 'edgeTransparencyMode', [
         ['alpha','Alpha'], ['weighted','Smooth'], ['additive','Additive'], ['screen','Screen'], ['max','Max'],

@@ -1,3 +1,4 @@
+import { mountAdaptiveTabs } from './adaptive-tabs.js';
 import {homeView,workspaceGlyph} from './home-view.js';
 import {loadExample} from './workspace-examples.js';
 import { createGraph } from './graph.js';
@@ -8,6 +9,7 @@ import { icon, tabIcon, el, button, fold } from './catalog.js';
 import { createControls } from './controls.js';
 import { diagnosticsView } from './view-views.js';
 import { enablePanelDragging, addWidthHandle } from './panel-drag.js';
+import { setupPanelSurface } from './panel-surface.js';
 import { mountCanvasTools } from './canvas-tools.js';
 import { mountDataTable } from './data-table.js';
 import { tables, generator } from './import.js';
@@ -32,7 +34,14 @@ const panelIcon = id => {
   const owner = sectionOf(id)?.owner || id;
   return icon(owner,getPanel(owner)?.iconPath);
 };
+const panelSurface = setupPanelSurface($('studio'));
 const placements = new Map();
+let bottomHeight;
+function setBottomHeight(value) {
+  bottomHeight = Number.isFinite(value) ? Math.max(96, Math.round(value)) : undefined;
+  if (bottomHeight == null) $('bottom').style.removeProperty('--bottom-height');
+  else $('bottom').style.setProperty('--bottom-height', bottomHeight + 'px');
+}
 // A workspace can be opened and saved before its host loads an optional panel.
 const awaitingRegistration = new Map();
 const panels = new Map(),
@@ -179,6 +188,7 @@ function arrangeSnapshot() {
     focus: focusKey,
     navExpanded: document.body.classList.contains('nav-expanded'),
     settings: controls.snapshot(),
+    bottomHeight,
     placements: [...placements.values()],
     panels: [...document.querySelectorAll('.dock > .module, #floats > .module')]
       .map((box) => panelState(panels.get(box.dataset.key))).concat([...awaitingRegistration.values()]),
@@ -188,6 +198,7 @@ function restore(a) {
   if (!Array.isArray(a?.panels)) return;
   for (const p of [...panels.values()]) hide(p.key);
   placements.clear();
+  setBottomHeight(a.bottomHeight);
   awaitingRegistration.clear();
   controls.restore(a.settings);
   editTools?.(controls.get('inspector.edit',false));
@@ -217,6 +228,7 @@ function hide(key) {
   if (!p) return;
   p.lifetime?.abort();
   placements.set(key, panelState(p));
+  p.releaseTabs?.();
   p.box.remove();
   panels.delete(key);
   if (sectionOf(key)) refreshOwner(key);
@@ -232,10 +244,14 @@ function place(p, dock, x, y) {
   p.box.dataset.dock = p.dock;
   const host = $(p.dock === 'float' ? 'floats' : p.dock);
   const neighbor = [...host.children].find(box => box !== p.box);
-  if (neighbor && p.dock !== 'float') p.width = panels.get(neighbor.dataset.key).width;
+  if (neighbor && ['left', 'right'].includes(p.dock)) p.width = panels.get(neighbor.dataset.key).width;
   host.append(p.box);
   p.box.style.width = p.width + 'px';
-  p.resizeHandle.setAttribute('aria-valuenow',p.width);
+  const below = p.dock === 'bottom';
+  p.resizeHandle.setAttribute('aria-orientation', below ? 'horizontal' : 'vertical');
+  p.resizeHandle.setAttribute('aria-valuemin', below ? 96 : 240);
+  p.resizeHandle.setAttribute('aria-valuemax', below ? Math.floor(innerHeight / 2) : 650);
+  p.resizeHandle.setAttribute('aria-valuenow', below ? Math.round(host.getBoundingClientRect().height) : p.width);
   p.x = x;
   p.y = y;
   p.box.style.left =
@@ -272,6 +288,10 @@ function detach(key) {
   scheduleDraft();
 }
 function resizeDock(p, width) {
+  if (p.dock === 'bottom') {
+    setBottomHeight(Math.min(width, Math.floor(innerHeight / 2)));
+    return;
+  }
   const group = p.dock === 'float' ? [p] : [...panels.values()].filter(other => other.dock === p.dock);
   for (const member of group) {
     member.width = Math.max(240, Math.min(650, Math.round(width)));
@@ -311,15 +331,16 @@ function placement(p) {
   );
   const size = el('input');
   size.type = 'range';
-  size.min = 240;
-  size.max = 650;
-  size.value = p.width;
-  size.setAttribute('aria-label', 'Panel width');
+  const below = p.dock === 'bottom';
+  size.min = below ? 96 : 240;
+  size.max = below ? Math.floor(innerHeight / 2) : 650;
+  size.value = below ? $('bottom').offsetHeight : p.width;
+  size.setAttribute('aria-label', below ? 'Dock height' : 'Panel width');
   size.oninput = () => {
     resizeDock(p,Number(size.value));
     scheduleDraft();
   };
-  body.append(heading('Width'), size);
+  body.append(heading(below ? 'Height' : 'Width'), size);
   const siblings = [...p.box.parentElement.children];
   if (p.dock !== 'float' && siblings.length > 1) {
     const order = (earlier) => {
@@ -367,6 +388,8 @@ function openPanel(key, tab) {
     box.dataset.key = key;
     tabs.setAttribute('role', 'tablist');
     tabs.setAttribute('aria-label', spec.name);
+    content.id = 'studio-content-' + key;
+    if (Object.keys(spec.tabs).length > 1) content.setAttribute('role','tabpanel');
     content.append(body);
     box.addEventListener('focusin',() => focus(key));
     box.addEventListener('pointerdown',() => focus(key));
@@ -428,15 +451,17 @@ function openPanel(key, tab) {
       );
       const glyph = tabIcon(id,spec.tabIcons?.[id]);
       if (glyph) {
-        b.title = label;
         b.setAttribute('aria-label',label);
         b.replaceChildren(glyph,el('span',label));
         b.classList.add('illustrated-tab');
       }
       b.setAttribute('role', 'tab');
+      b.id = 'studio-tab-' + key + '-' + id;
+      b.setAttribute('aria-controls', content.id);
       b.dataset.tab = id;
       tabs.append(b);
     }
+    p.releaseTabs = mountAdaptiveTabs(tabs);
   }
   const remembered = tab || p.tab || placements.get(key)?.tab;
   const resolved = spec.resolveTab ? spec.resolveTab(remembered,controls) : remembered;
@@ -462,8 +487,12 @@ function paint(p, tab) {
   p.body.onSelection = null;
   p.tab = tab;
   p.box.dataset.tab = tab;
-  for (const b of p.tabs.children)
-    b.setAttribute('aria-selected', String(b.dataset.tab === tab));
+  for (const b of p.tabs.children) {
+    const selected = b.dataset.tab === tab;
+    b.setAttribute('aria-selected', String(selected));
+    b.tabIndex = selected ? 0 : -1;
+    if (selected && !p.tabs.hidden) p.body.parentElement.setAttribute('aria-labelledby', b.id);
+  }
   p.body.replaceChildren();
   const { key, body } = p;
   const context = { body, tab, ui:controls, helios:h, signal:p.lifetime.signal };
@@ -586,6 +615,7 @@ function configureWorkspaceDrawer() {
 let previousArrangement;
 function arrangementsMenu() {
   const body = dialog('Arrange workspace');
+  body.append(panelSurface.control());
   const presets = [
     ['Explore','Workspace contents',[['workspace','contents','right']]],
     ['Inspect data','Table and inspector',[['data','nodes','bottom'],['explore','inspect','right']]],
@@ -807,18 +837,18 @@ async function start() {
   const desktop = matchMedia('(min-width:801px)');
   const updateInsets = () => {
     const gap = 8;
-    const extent = (id, dimension) => {
-      const element = $(id);
-      return desktop.matches && element.childElementCount ? element.getBoundingClientRect()[dimension] + gap : 0;
-    };
-    const bottom = extent('bottom', 'height');
-    $('studio').style.setProperty('--bottom-space', bottom + 'px');
-    const right = extent('right','width');
-    const left = extent('left','width');
+    const extent = id => desktop.matches ? $(id).getBoundingClientRect().width : 0;
+    const right = extent('right'), left = extent('left');
     const canvas = $('canvas-area');
     canvas.style.setProperty('--tool-left', left + 'px');
     canvas.style.setProperty('--tool-right', right + 'px');
-    h.overlayInsets({ top:8, left, right:right + canvas.querySelector('.canvas-tool-corner').offsetWidth + gap, bottom });
+    for (const panel of panels.values()) {
+      if (panel.dock === 'bottom') {
+        panel.resizeHandle.setAttribute('aria-valuenow', $('bottom').offsetHeight);
+        panel.resizeHandle.setAttribute('aria-valuemax', Math.floor(innerHeight / 2));
+      }
+    }
+    h.overlayInsets({ top:8, left, right:right + canvas.querySelector('.canvas-tool-corner').offsetWidth + gap, bottom:0 });
   };
   const dockObserver = new ResizeObserver(updateInsets);
   for (const id of ['left', 'right', 'bottom']) dockObserver.observe($(id));

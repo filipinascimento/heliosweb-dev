@@ -23,7 +23,7 @@ try {
   const tab = (name) => mapper.getByRole('tab', { name, exact: true }).click();
   const toggle = (host, name) => host.getByRole('switch', { name, exact: true });
   const number = (host, name) => host.getByRole('spinbutton', { name, exact: true });
-  const visibility = mapper.getByRole('combobox', { name: 'Visibility', exact: true });
+  const visibility = mapper.getByRole('radiogroup', { name: 'Visibility', exact: true });
   const set = async (input, value) => {
     await input.fill(value);
     await input.press('Tab');
@@ -40,14 +40,14 @@ try {
   assert.equal(await number(mapper, 'Bandwidth').inputValue(), '14');
 
   await tab('Labels');
-  await visibility.selectOption('Selected only');
+  await visibility.getByRole('radio', { name: 'Selected only' }).click();
   await mapper.getByText('Visibility budget', { exact: true }).click();
   await set(number(mapper, 'Maximum labels'), '23');
-  await visibility.selectOption('Off');
+  await visibility.getByRole('radio', { name: 'Off' }).click();
   assert.equal(await mapper.getByRole('heading', { name: 'Visuals', exact: true }).isVisible(), false);
   assert.equal(await number(mapper, 'Maximum labels').isVisible(), false);
   assert.equal(await mapper.getByLabel('Text source', { exact: true }).isVisible(), false);
-  await visibility.selectOption('Selected only');
+  await visibility.getByRole('radio', { name: 'Selected only' }).click();
   assert.equal(await number(mapper, 'Maximum labels').inputValue(), '23');
   assert.ok(await mapper.getByRole('heading', { name: 'Visuals', exact: true }).isVisible());
 
@@ -71,9 +71,37 @@ try {
   await tab('Density');
   assert.equal(await number(mapper, 'Bandwidth').inputValue(), '14');
   await tab('Labels');
-  assert.equal(await visibility.inputValue(), 'Selected only');
+  assert.ok(await visibility.getByRole('radio', { name: 'Selected only' }).isChecked());
   await mapper.getByText('Visibility budget', { exact: true }).click();
   assert.equal(await number(mapper, 'Maximum labels').inputValue(), '23');
+  // Arrow keys move the single tab stop through the joined options.
+  const selected = visibility.getByRole('radio', { name: 'Selected only' });
+  await selected.focus();
+  await selected.press('ArrowRight');
+  const off = visibility.getByRole('radio', { name: 'Off' });
+  assert.ok(await off.isChecked());
+  assert.equal(await off.evaluate((node) => node === document.activeElement), true);
+  await off.press('End');
+  assert.ok(await selected.isChecked());
+
+  const nav = page.getByRole('navigation', { name: 'Workspace tools' });
+  await nav.getByRole('button', { name: 'Scene & effects', exact: true }).click();
+  const dimension = page.getByRole('switch', { name: 'Dimension, 3D', exact: true });
+  assert.equal(await dimension.count(), 1);
+  await dimension.press('End');
+  assert.ok(await dimension.isChecked());
+  await dimension.press('Space');
+  assert.equal(await dimension.isChecked(), false);
+  await dimension.click();
+  assert.ok(await dimension.isChecked());
+  await page.waitForFunction(()=>!document.querySelector('.mode-switch').hasAttribute('aria-busy'));
+  await nav.getByRole('button', { name: 'Layout & camera', exact: true }).click();
+  await page.locator('.module[data-key=motion]').getByRole('tab', { name: 'Camera' }).click();
+  await page.getByRole('spinbutton', { name: 'Distance', exact: true }).waitFor();
+  await nav.getByRole('button', { name: 'Scene & effects', exact: true }).click();
+  assert.ok(await dimension.isChecked());
+  await dimension.press('Home');
+  assert.equal(await dimension.isChecked(), false);
   assert.deepEqual(errors, []);
   console.log(engine + ': toggling density, labels, attached and detached legends preserves settings.');
 } finally {

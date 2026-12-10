@@ -14,6 +14,7 @@ export function enablePanelDragging(panel, header, { place, commit, focus }) {
       x: panel.x,
       y: panel.y,
       next: panel.box.nextElementSibling,
+      width: panel.width,
     };
     const bounds = panel.box.getBoundingClientRect();
     const offset = { x: start.clientX - bounds.left, y: start.clientY - bounds.top };
@@ -46,6 +47,7 @@ export function enablePanelDragging(panel, header, { place, commit, focus }) {
         active = true;
         focus(panel.key);
         place(panel, 'float', bounds.left, bounds.top);
+        offset.x = Math.min(offset.x, panel.box.offsetWidth - 12);
         panel.box.classList.add('moving');
         document.body.append(layer);
         document.body.classList.add('dragging-panel');
@@ -68,7 +70,7 @@ export function enablePanelDragging(panel, header, { place, commit, focus }) {
         });
       const side =
         hit?.side ??
-        (y >= screen.bottom - 58
+        (y >= innerHeight - 58
           ? 'bottom'
           : x < screen.left + 80
             ? 'left'
@@ -97,36 +99,27 @@ export function enablePanelDragging(panel, header, { place, commit, focus }) {
       const next = before?.getBoundingClientRect();
       const last = children.at(-1)?.getBoundingClientRect();
       const hostBox = host.getBoundingClientRect();
-      const w =
-        last?.width ||
-        Math.min(
-          panel.width,
-          screen.width - 16,
-          innerWidth <= 1180 && !horizontal ? innerWidth * 0.29 : Infinity,
-        );
-      const h = Math.min(
-        panel.box.offsetHeight,
-        horizontal ? screen.height * 0.42 : screen.height * 0.48,
-      );
-      // In occupied docks show the insertion seam instead of obscuring neighbouring controls.
+      const available = document.getElementById('canvas-area').getBoundingClientRect();
+      const width = horizontal ? available.width : Math.min(panel.width, available.width * .42,
+        innerWidth <= 1180 ? innerWidth * .29 : Infinity);
+      const height = horizontal
+        ? hostBox.height || Math.min(panel.box.scrollHeight, parseFloat(host.style.getPropertyValue('--bottom-height')) || innerHeight * .34, innerHeight * .5)
+        : Math.min(panel.box.offsetHeight, available.height);
+      // An empty bottom dock spans the graph. An occupied dock shows its insertion seam.
       const left = horizontal
-        ? (next?.left ?? (last ? last.right + 3 : screen.left + 8))
-        : last
-          ? hostBox.left
-          : side === 'left'
-            ? screen.left + 8
-            : screen.right - w - 8;
+        ? (next?.left ?? (last ? last.right - 4 : available.left))
+        : (last ? hostBox.left : side === 'left' ? available.left : available.right - width);
       const top = horizontal
-        ? screen.bottom - 8 - (last && !next ? last.height : h)
-        : (next?.top ?? (last ? last.bottom + 3 : screen.top + (side === 'left' ? 48 : 8)));
-      hint.style.left = Math.max(screen.left + 4, Math.min(screen.right - 115, left + 12)) + 'px';
-      hint.style.top = Math.max(4, Math.min(screen.bottom - 32, top + 7)) + 'px';
+        ? innerHeight - height
+        : (next?.top ?? (last ? Math.min(last.bottom, available.bottom - 4) : available.top));
+      hint.style.left = Math.max(available.left + 4, Math.min(available.right - 115, left + 12)) + 'px';
+      hint.style.top = Math.max(4, Math.min(innerHeight - 32, top + 7)) + 'px';
       preview.dataset.shape = children.length ? (horizontal ? 'vertical' : 'horizontal') : 'panel';
       Object.assign(preview.style, {
-        left: Math.min(left, screen.right - 6) + 'px',
-        top: Math.min(top, screen.bottom - 10) + 'px',
-        width: (horizontal && last ? 4 : w) + 'px',
-        height: (!horizontal && last ? 4 : h) + 'px',
+        left: left + 'px',
+        top: top + 'px',
+        width: (horizontal && last ? 4 : last?.width || width) + 'px',
+        height: (!horizontal && last ? 4 : height) + 'px',
       });
     }
     const listeners = new AbortController();
@@ -136,6 +129,7 @@ export function enablePanelDragging(panel, header, { place, commit, focus }) {
       panel.box.classList.remove('lifted');
       if (!active) return;
       if (cancel) {
+        panel.width = original.width;
         place(panel, original.dock, original.x, original.y);
         if (original.next?.parentElement === panel.box.parentElement)
           original.next.before(panel.box);
@@ -186,12 +180,13 @@ export function addWidthHandle(panel, resize, done) {
     if (!start.isPrimary || start.button !== 0) return;
     start.preventDefault();
     handle.setPointerCapture(start.pointerId);
-    const first = panel.box.getBoundingClientRect().width;
-    const original = panel.width;
+    const below = panel.dock === 'bottom';
+    const first = below ? panel.box.offsetHeight : panel.box.getBoundingClientRect().width;
+    const original = below ? first : panel.width;
     const scale = panel.dock === 'right' ? -1 : 1;
     handle.onpointermove = (e) => {
       if (e.pointerId === start.pointerId)
-        resize(panel, first + scale * (e.clientX - start.clientX));
+        resize(panel, first + (below ? start.clientY - e.clientY : scale * (e.clientX - start.clientX)));
     };
     const end = (e) => {
       if (e.pointerId !== start.pointerId) return;
@@ -202,10 +197,12 @@ export function addWidthHandle(panel, resize, done) {
     handle.onpointerup = handle.onpointercancel = end;
   };
   handle.onkeydown = (e) => {
-    const d = e.key === 'ArrowLeft' ? -1 : e.key === 'ArrowRight' ? 1 : 0;
+    const below = panel.dock === 'bottom';
+    const keys = below ? ['ArrowDown', 'ArrowUp'] : ['ArrowLeft', 'ArrowRight'];
+    const d = e.key === keys[0] ? -1 : e.key === keys[1] ? 1 : 0;
     if (!d) return;
     e.preventDefault();
-    resize(panel, panel.width + d * (panel.dock === 'right' ? -1 : 1) * (e.shiftKey ? 1 : 16));
+    resize(panel, (below ? panel.box.offsetHeight : panel.width) + d * (panel.dock === 'right' ? -1 : 1) * (e.shiftKey ? 1 : 16));
     done();
   };
   return handle;

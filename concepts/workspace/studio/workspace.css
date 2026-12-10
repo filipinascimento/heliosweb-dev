@@ -53,9 +53,6 @@ body:not(.nav-expanded) #document b {display:none}
 .tabs .illustrated-tab {display:inline-flex;align-items:center;justify-content:center;gap:4px}
 .tabs .illustrated-tab svg {width:15px;height:15px;flex:none}
 .module[data-key=style] .tabs {overflow-x:auto}
-@media(min-width:801px) {
-  #left {margin-top:8px;max-height:calc(100% - var(--bottom-space,0px) - 16px)}
-}
 @media(max-width:800px) {
   #studio #library #document {flex:none;display:flex;flex-direction:column;justify-content:center;width:50px;min-height:48px;padding:3px 1px;gap:0;border:0;border-right:1px solid var(--rule);border-radius:0}
   #studio #library #document b {display:none}

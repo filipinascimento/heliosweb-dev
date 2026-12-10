@@ -1,9 +1,8 @@
 import { analysisView } from './analysis-view.js';
-import { AttributeType } from '/docs/assets/vendor/helios/helios-network.js';
+import { attributeTypeName, attributeTypeLabel } from './attribute-types.js';
 import { el } from './catalog.js';
 import { markField } from './fields.js';
 
-const types = new Map(Object.entries(AttributeType).map(([name, id]) => [id, name]));
 const scopes = ['node', 'edge', 'network'];
 const capital = (text) => text[0].toUpperCase() + text.slice(1);
 const combo = (...items) => {
@@ -18,7 +17,7 @@ function attributes(network, scope, hidden = false) {
     .filter((name) => hidden || !name.startsWith('_'))
     .map((name) => {
       const info = network['get' + api + 'AttributeInfo'](name);
-      return { name, type: types.get(info.type) || 'Other', dimension: info.dimension, scope };
+      return { name, type: attributeTypeName(info.type), dimension: info.dimension, scope };
     });
 }
 function resultsTable(headings, rows) {
@@ -123,7 +122,7 @@ export function dataView(tab, ui, h) {
       const active = attrs.find((a) => a.scope + '.' + a.name === selected) || attrs[0];
       const table = resultsTable(
         ['Attribute', 'Scope', 'Type'],
-        attrs.map((a) => [a.name, capital(a.scope), a.type]),
+        attrs.map((a) => [a.name, capital(a.scope), attributeTypeLabel(a.type)]),
       );
       for (const [i, line] of Array.from(table.tBodies[0].rows).entries()) {
         const attr = attrs[i],
@@ -151,7 +150,7 @@ export function dataView(tab, ui, h) {
       const detail = ui.group(
         active.name,
         ui.row('Scope', el('span', capital(active.scope))),
-        ui.row('Type', el('span', active.type)),
+        ui.row('Type', el('span', attributeTypeLabel(active.type))),
         ui.row('Dimensions', el('span', active.dimension)),
         sample.length ? resultsTable(['Element', 'Value'], sample) : el('span', 'No values'),
         map,
@@ -569,8 +568,7 @@ function inspector(ui, h) {
           attr.name,
         ),
       );
-      line.insertCell().textContent =
-        attr.type + (attr.dimension > 1 ? ' × ' + attr.dimension : '');
+      line.insertCell().textContent = attributeTypeLabel(attr.type, attr.dimension);
       control.setAttribute('aria-label', attr.name);
       line.insertCell().append(control);
     }

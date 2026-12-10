@@ -1,0 +1,56 @@
+/* The dock owns its seams. Only a floating window has a complete frame. */
+.dock > .module, .dock > .module.focus {
+  margin: 0;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+}
+#right > .module { border-inline-start: 1px solid var(--rule); }
+#left > .module { border-inline-end: 1px solid var(--rule); }
+:is(#left, #right) > .module { border-block-end: 1px solid var(--rule); }
+#bottom > .module { border-block-start: 1px solid var(--rule); }
+#bottom > .module + .module { border-inline-start: 1px solid var(--rule); }
+.module-content {
+  padding-inline: 13px 11px;
+  scrollbar-gutter: stable;
+}
+:is(.map-field-list, .sheet-wrap) { padding-inline-start: 3px; }
+
+@media (min-width: 801px) {
+  #bottom .dock-width {
+    position: absolute;
+    display: block;
+    inset: 0 0 auto;
+    height: 6px;
+    cursor: ns-resize;
+    touch-action: none;
+  }
+  #bottom .dock-width::after, #bottom .dock-width:is(:hover, :focus-visible)::after {
+    inset: 1px auto auto calc(50% - 14px);
+    width: 28px;
+    height: 2px;
+  }
+}
+@media (max-width: 800px) {
+  #studio :is(.dock, #floats) > .module {
+    border: 0;
+    border-radius: 0;
+    border-block-start: 1px solid var(--rule);
+    box-shadow: none;
+  }
+}
+
+/* Backdrop filtering is restricted to panel surfaces. The graph retains its own canvas. */
+#studio[data-panel-surface=glass] .module:not(.moving) {
+  background-color: rgb(21 27 35 / 83%);
+  -webkit-backdrop-filter: blur(14px);
+  backdrop-filter: blur(14px);
+}
+#studio[data-panel-surface=glass] .module-head { background-color: rgb(34 44 56 / 76%); }
+.panel-surface-setting {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 42px;
+  cursor: pointer;
+}

@@ -1,0 +1,27 @@
+.module .tabs[hidden] {display:none;}
+.module .tabs > [role=tab] {flex:0 0 auto;}
+.module .tabs[data-icons-only] > .illustrated-tab {flex:1 0 0;min-width:34px;}
+.module .tabs[data-icons-only] > .illustrated-tab svg {width:18px;height:18px;}
+.module .tabs[data-icons-only] > .illustrated-tab > span {display:none;}
+.module .tabs > [role=tab]:focus-visible {outline-offset:-3px;}
+.tab-caption {
+  position:fixed;z-index:90;pointer-events:none;max-width:calc(100vw - 8px);
+  padding:4px 7px;border:1px solid #536575;border-radius:4px;
+  background:#202d3a;color:#edf5fb;box-shadow:0 2px 6px #0004;
+  font:500 12px/1.35 system-ui,sans-serif;overflow-wrap:anywhere;
+}
+#library #nav :is(.nav-short,.nav-long) {max-width:100%;white-space:normal;overflow-wrap:anywhere;}
+@media(min-width:801px) {
+  body:not(.nav-expanded):not(.mobile-nav) #library {width:68px;padding-inline:3px;scrollbar-width:thin;}
+  #library #nav .nav-short {line-height:1.2;}
+  #library #nav button {min-width:0;}
+  #library #nav .nav-long {min-width:0;}
+}
+@media(pointer:coarse),(max-width:800px) {
+  .module .tabs[data-icons-only] > .illustrated-tab {min-width:44px;}
+}
+@media(max-width:800px) {
+  #library #nav {scroll-snap-type:x proximity;}
+  #library #nav button {width:auto;min-width:54px;max-width:100px;flex:1 0 auto;padding-inline:4px;scroll-snap-align:start;}
+  #library #nav button:first-child {position:static;}
+}

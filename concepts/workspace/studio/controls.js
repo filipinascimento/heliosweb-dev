@@ -187,20 +187,134 @@ export function createControls({ show, detach, openNetwork, onChange }) {
     input.onchange = () => { set(key, input.checked); change?.(input.checked); };
     return input;
   }
+  /** One switch with two named states. Keep the option values in the saved workspace. */
+  function modeSwitch(key, options, initial, change) {
+    if (options.length !== 2) throw new TypeError('A mode switch has two states.');
+    const [off, on] = options.map(normalize);
+    const control = el('button', null, 'mode-switch');
+    control.type = 'button';
+    control.setAttribute('role', 'switch');
+    control.setAttribute('aria-label', on[1]);
+    control.setAttribute('aria-description', 'Off selects ' + off[1] + '. On selects ' + on[1] + '.');
+    control.dataset.onLabel = on[1];
+    const labels = [off, on].map(([, text]) => el('span', text));
+    for (const label of labels) label.setAttribute('aria-hidden', 'true');
+    control.append(...labels);
+    const saved = get(key, initial);
+    const start = [off[0],on[0]].includes(saved) ? saved : initial;
+    let selected = start === on[0] ? on[0] : off[0];
+    let applied = selected;
+    let applying = false;
+    function sync() {
+      control.value = String(selected);
+      control.setAttribute('aria-checked', String(selected === on[0]));
+    }
+    async function apply() {
+      // The camera transition is asynchronous. Coalesce further input while it runs.
+      if (applying) return;
+      applying = true;
+      control.setAttribute('aria-busy', 'true');
+      try {
+        while (applied !== selected) {
+          const next = selected;
+          await change?.(next);
+          applied = next;
+        }
+      } catch(error) {
+        selected = applied;
+        sync();
+        set(key,applied);
+        throw error;
+      } finally {
+        applying = false;
+        control.removeAttribute('aria-busy');
+      }
+    }
+    function select(value) {
+      if (value === selected) return;
+      selected = value;
+      sync();
+      set(key, value);
+      return apply();
+    }
+    sync();
+    control.onclick = () => select(control.getAttribute('aria-checked') === 'true' ? off[0] : on[0]);
+    control.onkeydown = (event) => {
+      if (['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) {
+        event.preventDefault();
+        select(event.key === 'ArrowLeft' || event.key === 'Home' ? off[0] : on[0]);
+      }
+    };
+    return control;
+  }
+
+  /** Exclusive options share one tab stop. Arrow keys select and focus the next option. */
   function segment(key, options, initial, change) {
     const line = el('div', null, 'choice-strip');
-    line.setAttribute('role','group');
-    let value = get(key, initial);
-    function update() {
-      for (const child of line.children) child.setAttribute('aria-pressed', String(child.dataset.value === String(value)));
+    line.setAttribute('role', 'radiogroup');
+    line.dataset.choiceKey = key;
+    const choices = options.map(normalize);
+    line.setAttribute('aria-label', choices.map(([, label]) => label).join(' / '));
+    const saved = get(key, initial);
+    let current = choices.findIndex(([value]) => value === saved);
+    if (current < 0)
+      current = Math.max(
+        0,
+        choices.findIndex(([value]) => value === initial),
+      );
+    function sync() {
+      line.value = choices[current]?.[0];
+      Array.from(line.children).forEach((choice, i) => {
+        choice.setAttribute('aria-checked', String(i === current));
+        choice.tabIndex = i === current ? 0 : -1;
+      });
     }
-    for (const item of options) {
-      const [id, name] = normalize(item);
-      const choice = button(name, () => { value = id; set(key, value); update(); change?.(id); }, '');
-      choice.dataset.value = id;
+    function choose(i) {
+      if (i === current) return;
+      current = i;
+      sync();
+      const [value] = choices[i];
+      set(key, value);
+      change?.(value);
+      // Some choices replace the controls beneath them, including this group.
+      if (!line.isConnected) {
+        document
+          .querySelector('[data-choice-key="' + CSS.escape(key) + '"] [aria-checked=true]')
+          ?.focus({ preventScroll: true });
+      }
+    }
+    choices.forEach(([value, name], i) => {
+      const choice = button(name, () => choose(i), '');
+      choice.setAttribute('role', 'radio');
+      choice.dataset.value = value;
+      choice.onkeydown = (event) => {
+        const count = choices.length;
+        let next;
+        switch (event.key) {
+          case 'ArrowRight':
+          case 'ArrowDown':
+            next = (i + 1) % count;
+            break;
+          case 'ArrowLeft':
+          case 'ArrowUp':
+            next = (i + count - 1) % count;
+            break;
+          case 'Home':
+            next = 0;
+            break;
+          case 'End':
+            next = count - 1;
+            break;
+          default:
+            return;
+        }
+        event.preventDefault();
+        line.children[next].focus({ preventScroll: true });
+        choose(next);
+      };
       line.append(choice);
-    }
-    update();
+    });
+    sync();
     return line;
   }
   function row(label, control) {
@@ -222,7 +336,10 @@ export function createControls({ show, detach, openNetwork, onChange }) {
       wrapper.append(caption,control);
       return wrapper;
     }
-    if (!control.matches('button') && !control.hasAttribute('aria-label')) control.setAttribute('aria-label',label);
+    if (control.matches('.mode-switch')) control.setAttribute('aria-label', label + ', ' + control.dataset.onLabel);
+    else if (control.matches('.choice-strip') || (!control.matches('button') && !control.hasAttribute('aria-label'))) {
+      control.setAttribute('aria-label',label);
+    }
     node.append(caption, control);
     return node;
   }
@@ -245,7 +362,7 @@ export function createControls({ show, detach, openNetwork, onChange }) {
     parts.set(id,node);
     return node;
   }
-  return { parts, get, set, row, group, part, select, interval, toggle, segment, action: button, more: fold,
+  return { parts, get, set, row, group, part, select, interval, toggle, modeSwitch, segment, action: button, more: fold,
     show, openNetwork,
     number: (key, initial, opts) => field('number',key,initial,opts),
     color: (key, initial) => field('color',key,initial),
