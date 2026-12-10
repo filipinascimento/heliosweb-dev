@@ -1,0 +1,238 @@
+studio-map-board {
+  display: block;
+}
+.mapping-board .map-field-list,
+.mapping-board .map-channel-list {
+  height: var(--list-height, auto);
+  max-height: var(--list-height, 185px);
+  overflow: auto;
+  scrollbar-width: thin;
+  overscroll-behavior: contain;
+}
+.mapping-board .map-socket {
+  position: relative;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.mapping-board .map-socket i {
+  position: relative;
+  z-index: 2;
+  display: block;
+  box-sizing: border-box;
+  flex: 0 0 9px;
+  width: 9px;
+  height: 9px;
+  touch-action: none;
+  cursor: grab;
+  border: 2px solid var(--socket);
+  background: var(--surface, #202829);
+  border-radius: 50%;
+}
+.mapping-board .map-field-list i,
+.mapping-board .is-mapped i {
+  background: var(--socket);
+}
+.mapping-board .map-socket i::after {
+  content: '';
+  position: absolute;
+  inset: -7px;
+  border-radius: 50%;
+}
+.mapping-board .map-socket:disabled {
+  opacity: 0.38;
+}
+.mapping-board .map-socket[hidden] {
+  display: none;
+}
+.mapping-board .map-socket.cable-target {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+.mapping-board .map-wires {
+  z-index: 1;
+  overflow: hidden;
+}
+.mapping-board .map-wires path {
+  opacity: 1;
+  fill: none;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.mapping-board .map-wires .cable-underlay {
+  stroke: var(--surface, #1b2224);
+  stroke-width: 5.5px;
+}
+.mapping-board .map-wires .cable-strand {
+  stroke: var(--wire);
+  stroke-width: 2.5px;
+}
+.mapping-board .map-wires .cable-continuation {
+  stroke: var(--wire);
+  stroke-width: 1.8px;
+}
+.mapping-board .map-wires .cable-hit {
+  stroke: transparent;
+  stroke-width: 10px;
+  pointer-events: stroke;
+  cursor: grab;
+  touch-action: none;
+}
+.mapping-board .map-wires .cable-plug {
+  fill: var(--surface, #1b2224);
+  stroke: var(--wire);
+  stroke-width: 2px;
+  pointer-events: all;
+  touch-action: none;
+}
+.mapping-board .patching .map-wires *,
+.mapping-board .map-wires [data-loose='true'] .cable-hit {
+  pointer-events: none;
+}
+.mapping-board .map-height-grip {
+  display: grid;
+  place-items: center;
+  height: 11px;
+  cursor: row-resize;
+  touch-action: none;
+}
+.mapping-board .map-height-grip i {
+  width: 23px;
+  height: 3px;
+  border-radius: 4px;
+  background: var(--rule, #485154);
+}
+.mapping-board .map-height-grip:is(:hover, :focus-visible) i {
+  background: var(--accent);
+}
+.mapping-board .map-status {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+@media (pointer: coarse) {
+  .mapping-board .map-socket {
+    min-height: 44px;
+  }
+  .mapping-board .map-socket i::after {
+    inset: -17.5px;
+  }
+  .mapping-board .map-height-grip {
+    height: 18px;
+  }
+}
+.mapping-board .map-socket .socket-type {
+  flex: 0 0 14px;
+  font-size: 11px;
+  color: var(--muted);
+  text-align: center;
+}
+.mapping-board .map-socket .socket-text {
+  flex: 1;
+  min-width: 0;
+}
+.mapping-board .map-empty {
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.mapping-board .map-wires .cable-hint {
+  stroke: var(--hint-color);
+  stroke-width: 2px;
+  pointer-events: none;
+}
+.mapping-board .map-socket.available-port {
+  border-color: color-mix(in srgb, var(--socket) 62%, var(--rule));
+}
+.mapping-board .map-socket.available-port i {
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--socket) 22%, transparent);
+}
+.mapping-board .map-socket.incompatible-port {
+  opacity: 0.38;
+}
+
+.studio-palette .palette-trigger,
+.studio-palette .palette-item {
+  display: grid;
+  align-items: center;
+  grid-template-columns: minmax(36px, 32%) minmax(0, 1fr) auto;
+  gap: 7px;
+  text-align: left;
+  width: 100%;
+}
+.studio-palette .palette-trigger {
+  padding: 3px 7px;
+  min-height: 25px;
+}
+.palette-chip {
+  display: block;
+  height: 12px;
+  border-radius: 2px;
+  box-shadow: inset 0 0 0 1px #78888855;
+}
+.palette-trigger span,
+.palette-item span {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.palette-chevron {
+  width: 6px;
+  height: 6px;
+  transform: rotate(45deg);
+  border: solid currentColor;
+  border-width: 0 1px 1px 0;
+  opacity: 0.7;
+}
+.studio-palette .palette-picker {
+  margin-block: 4px;
+  padding: 5px;
+  border: 1px solid var(--rule);
+  border-radius: 5px;
+}
+.palette-picker[hidden],
+.palette-empty[hidden] {
+  display: none;
+}
+.palette-picker input {
+  width: 100%;
+}
+.palette-list {
+  position: relative;
+  overflow: auto;
+  overscroll-behavior: contain;
+  max-height: 185px;
+  scrollbar-width: thin;
+  margin-top: 4px;
+}
+.studio-palette .palette-item {
+  font-size: 12px;
+  min-height: 26px;
+  padding: 3px 5px;
+  border-radius: 3px;
+  cursor: pointer;
+}
+.palette-item small {
+  font-size: 10px;
+  color: var(--muted);
+}
+.palette-item.active,
+.palette-item:hover {
+  background: var(--raised, #30393a);
+}
+.palette-item[aria-selected='true'] {
+  box-shadow: inset 2px 0 var(--accent);
+}
+.palette-empty {
+  display: block;
+  color: var(--muted);
+  font-size: 12px;
+  padding: 5px;
+}
+@media (pointer: coarse) {
+  .studio-palette .palette-item,
+  .studio-palette .palette-trigger {
+    min-height: 44px;
+  }
+}

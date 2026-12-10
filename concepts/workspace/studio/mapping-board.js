@@ -1,112 +1,568 @@
-// An assignment board pairs attribute outlets with visual channels. Both endpoints
-// are buttons so the same edit works with a pointer, touchscreen or keyboard.
+// Sockets and cables are independent of their host panel and of the graph renderer.
 import { el, button } from './catalog.js';
 import { fieldColor } from './fields.js';
-export function mappingBoard({ channels, attributes, selected, sourceFor, choose, connect, canConnect }) {
-  const section = el('section',null,'mapping-board');
+import { createMappingCords } from './mapping-cords.js';
+
+const CHANNEL_COLORS = {
+  color: '#79bbdd',
+  size: '#dcab78',
+  width: '#dcab78',
+  shape: '#a8bd88',
+  decoration: '#acb38c',
+  outline: '#cba3c5',
+  outlineColor: '#b196d0',
+  position: '#8db8b5',
+  opacity: '#99b5b1',
+  weight: '#d4ab90',
+  style: '#b6b189',
+};
+
+export function mappingBoard({
+  channels,
+  attributes,
+  selected,
+  sourceFor,
+  choose,
+  connect,
+  canConnect,
+  fieldKind,
+  preview,
+  readView = (_, initial) => initial,
+  saveView = () => {},
+}) {
+  const host = document.createElement('studio-map-board');
+  const section = el('section', null, 'mapping-board');
   const search = el('input');
   search.type = 'search';
   search.placeholder = 'Find attribute';
-  search.setAttribute('aria-label','Find mapping attribute');
-  const grid = el('div',null,'mapping-grid');
-  const outlets = el('div',null,'map-field-list'), inlets = el('div',null,'map-channel-list');
-  const sourceCol = el('div'), channelCol = el('div');
-  sourceCol.append(el('h3','Attributes','group-label'),outlets);
-  channelCol.append(el('h3','Visual channels','group-label'),inlets);
-  const wires = document.createElementNS('http://www.w3.org/2000/svg','svg');
-  wires.classList.add('map-wires'); wires.setAttribute('aria-hidden','true');
-  grid.append(wires,sourceCol,channelCol);
-  section.append(search,grid);
-  const outputs = new Map(), inputs = new Map();
-  let armed = null;
-  const preview = document.createElementNS(wires.namespaceURI, 'path');
-  preview.classList.add('wire-preview');
-  function trace(event) {
-    const source = outputs.get(armed);
-    if (!source || !event.clientX) return;
-    const origin = source.lastChild.getBoundingClientRect(), rect = grid.getBoundingClientRect();
-    const x1 = origin.left + origin.width / 2 - rect.left, y1 = origin.top + origin.height / 2 - rect.top;
-    const x2 = event.clientX - rect.left, y2 = event.clientY - rect.top, mid = (x1 + x2) / 2;
-    preview.setAttribute('stroke',fieldColor(armed));
-    preview.setAttribute('d',`M${x1} ${y1} C${mid} ${y1}, ${mid} ${y2}, ${x2} ${y2}`);
-    wires.append(preview);
+  search.setAttribute('aria-label', 'Find mapping attribute');
+  const grid = el('div', null, 'mapping-grid'),
+    outlets = el('div', null, 'map-field-list'),
+    inlets = el('div', null, 'map-channel-list');
+  function column(title, list) {
+    const col = el('div');
+    col.append(el('h3', title, 'group-label'), list);
+    return col;
   }
-  grid.addEventListener('pointermove',trace);
-  grid.addEventListener('dragover',trace);
-  grid.addEventListener('pointerleave',() => preview.remove());
-  function arm(name) {
-    armed = name;
-    preview.remove();
-    for (const [field,b] of outputs) b.setAttribute('aria-pressed',String(field === name));
-    for (const [id,dest] of inputs) dest.disabled = name != null && !canConnect(id,name);
-    grid.classList.toggle('connecting', name != null);
-  }
-  attributes.forEach((name) => {
-    const b = button('',() => arm(armed === name ? null : name),'map-socket');
-    b.title = 'Connect ' + name + ' to a visual channel';
-    b.setAttribute('aria-label','Attribute '+name);
-    b.setAttribute('aria-pressed','false');
-    b.draggable = true;
-    b.ondragstart = e => { arm(name); e.dataTransfer.setData('text/plain',name); };
-    b.ondragend = () => arm(null);
-    b.style.setProperty('--socket',fieldColor(name));
-    b.append(el('span',name),el('i'));
-    outputs.set(name,b);
-    outlets.append(b);
-  });
-  for (const [id,name] of Object.entries(channels)) {
-    const mapped = sourceFor(id);
-    const commit = () => {
-      const module = section.closest('.module');
-      if (armed == null) choose(id); else connect(id,armed);
-      module?.querySelector('.map-channel-list [aria-pressed=true]')?.focus({preventScroll:true});
-    };
-    const b = button('',commit,'map-socket');
-    b.setAttribute('aria-label',name+' channel');
-    b.setAttribute('aria-pressed',String(selected === id));
-    b.title = name + (mapped ? ' ← '+mapped : ' · fixed value');
-    b.ondragover = e => { if (armed != null) e.preventDefault(); };
-    b.ondrop = e => { e.preventDefault(); if (outputs.has(armed)) connect(id,armed); };
-    b.style.setProperty('--socket',outputs.get(mapped)?.style.getPropertyValue('--socket') || '#687475');
-    b.append(el('i'),el('span',name));
-    inlets.append(b); inputs.set(id,b);
-  }
-  const draw = () => {
-    if (!grid.isConnected) return;
-    const g = grid.getBoundingClientRect(), fragment = document.createDocumentFragment();
-    const visible = outlets.getBoundingClientRect();
-    for (const [id,dst] of inputs) {
-      const source = outputs.get(sourceFor(id));
-      if (!source || source.hidden) continue;
-      const srcBox = source.lastChild.getBoundingClientRect(), dstBox = dst.firstChild.getBoundingClientRect();
-      const x1=srcBox.left+srcBox.width/2-g.left, x2=dstBox.left+dstBox.width/2-g.left;
-      const y1=Math.max(visible.top,Math.min(visible.bottom,srcBox.top+srcBox.height/2))-g.top;
-      const y2=dstBox.top+dstBox.height/2-g.top, mid=(x1+x2)/2;
-      const path = document.createElementNS(wires.namespaceURI,'path');
-      path.setAttribute('d',`M${x1} ${y1} C${mid} ${y1},${mid} ${y2},${x2} ${y2}`);
-      path.setAttribute('stroke',source.style.getPropertyValue('--socket'));
-      if (selected === id) path.classList.add('chosen');
-      fragment.append(path);
-    }
-    wires.replaceChildren(fragment);
-  };
-  search.oninput = () => {
-    arm(null);
-    for (const [name,b] of outputs) b.hidden = !name.toLowerCase().includes(search.value.toLowerCase());
-    draw();
-  };
-  section.onkeydown = e => { if (e.key === 'Escape') arm(null); };
-  outlets.onscroll = draw;
-  // Scope the observer to the mounted board, including when its dock is resized.
-  const host = document.createElement('studio-map-board');
+  const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+  svg.classList.add('map-wires');
+  svg.setAttribute('aria-hidden', 'true');
+  const hint = document.createElementNS(svg.namespaceURI, 'path');
+  hint.classList.add('cable-hint');
+  svg.append(hint);
+  grid.append(svg, column('Attributes', outlets), column('Visual channels', inlets));
+  const grip = el('div', null, 'map-height-grip');
+  grip.tabIndex = 0;
+  grip.setAttribute('role', 'separator');
+  grip.setAttribute('aria-orientation', 'horizontal');
+  grip.setAttribute('aria-label', 'Mapping board height');
+  grip.setAttribute('aria-valuemin', '72');
+  grip.setAttribute('aria-valuemax', '420');
+  grip.title = 'Resize connections · Double-click to reset';
+  grip.append(el('i'));
+  const status = el('span', null, 'map-status');
+  status.setAttribute('role', 'status');
+  section.append(search, grid, grip, status);
   host.append(section);
-  host.drawConnections = draw;
+  const outputs = new Map(),
+    inputs = new Map();
+  let physics,
+    observer,
+    listeners,
+    queued = 0,
+    drag = null,
+    armed = null,
+    awaiting = null,
+    hover = null,
+    point = null,
+    suppressClick = false;
+  let previousPreview = null,
+    height;
+  const selectedSource = (id) => (outputs.has(sourceFor(id)) ? sourceFor(id) : null);
+
+  function socket(label, name, source) {
+    const b = button('', () => {}, 'map-socket');
+    b.type = 'button';
+    b.dataset[source ? 'src' : 'dst'] = name;
+    b.setAttribute('aria-label', source ? 'Attribute ' + label : label + ' channel');
+    const plug = el('i'),
+      text = el('span', label);
+    const marks = {
+      color: '◉',
+      size: '↔',
+      outline: '◎',
+      outlineColor: '◌',
+      shape: '◇',
+      position: '⌖',
+      decoration: '⇢',
+      width: '↔',
+      opacity: '◑',
+      weight: 'B',
+      style: '𝑖',
+    };
+    const mark = el('span', source ? fieldKind?.(name) || '' : marks[name] || '•', 'socket-type');
+    mark.setAttribute('aria-hidden', 'true');
+    text.className = 'socket-text';
+    b.append(...(source ? [mark, text, plug] : [plug, mark, text]));
+    if (source) {
+      b.style.setProperty('--socket', fieldColor(name));
+      b.title = 'Connect ' + label;
+      outputs.set(name, b);
+      outlets.append(b);
+    } else {
+      b.style.setProperty('--socket', CHANNEL_COLORS[name] || '#ba9d84');
+      b.setAttribute('aria-keyshortcuts', 'Delete Backspace');
+      inputs.set(name, b);
+      inlets.append(b);
+    }
+    return b;
+  }
+  for (const name of attributes) socket(name, name, true);
+  const empty = el('span', 'No matching attributes', 'map-empty');
+  empty.hidden = !!attributes.length;
+  outlets.append(empty);
+  for (const [id, label] of Object.entries(channels)) socket(label, id, false);
+  function refreshInputStates() {
+    const sourceAnchor = drag?.active ? (drag.fromSource ? drag.attr : null) : armed;
+    const channelAnchor = drag?.active ? (drag.fromSource ? null : drag.channel) : awaiting;
+    for (const [name, b] of outputs) {
+      b.classList.toggle('available-port', !!channelAnchor && canConnect(channelAnchor, name));
+      b.classList.toggle('incompatible-port', !!channelAnchor && !canConnect(channelAnchor, name));
+      b.setAttribute('aria-pressed', String(name === armed));
+      b.disabled = !!awaiting && !canConnect(awaiting, name);
+    }
+    for (const [id, b] of inputs) {
+      b.classList.toggle('available-port', !!sourceAnchor && canConnect(id, sourceAnchor));
+      b.classList.toggle('incompatible-port', !!sourceAnchor && !canConnect(id, sourceAnchor));
+      b.setAttribute('aria-pressed', String(id === selected));
+      b.disabled = !!armed && !canConnect(id, armed);
+      const attr = selectedSource(id);
+      b.classList.toggle('is-mapped', !!attr);
+      b.title =
+        channels[id] +
+        (attr
+          ? ' ← ' + attr + ' · Drag to rewire. Click the plug to disconnect.'
+          : ' · Choose or drag to an attribute');
+    }
+    grid.classList.toggle('connecting', !!(armed || awaiting || drag?.active));
+  }
+  function resize(value) {
+    height = Math.max(72, Math.min(420, value));
+    grid.style.setProperty('--list-height', height + 'px');
+    grip.setAttribute('aria-valuenow', String(Math.round(height)));
+    queueDraw();
+  }
+  function draw() {
+    if (!physics || !grid.getClientRects().length) return;
+    const g = grid.getBoundingClientRect(),
+      left = outlets.getBoundingClientRect(),
+      right = inlets.getBoundingClientRect();
+    const listTop = left.top - g.top,
+      listBottom = Math.max(left.bottom, right.bottom) - g.top;
+    svg.style.clipPath =
+      'inset(' + Math.max(0, listTop - 4) + 'px 0 ' + Math.max(0, g.height - listBottom - 12) + 'px 0)';
+    grip.setAttribute(
+      'aria-valuenow',
+      String(Math.round(height ?? Math.max(left.height, right.height))),
+    );
+    function end(name, src, rank) {
+      const b = (src ? outputs : inputs).get(name);
+      if (!b || b.hidden) return null;
+      const port = b.querySelector('i').getBoundingClientRect(),
+        bounds = src ? left : right;
+      const y = port.top + port.height / 2;
+      const side = y < bounds.top + 2 ? 'above' : y > bounds.bottom - 2 ? 'below' : null;
+      if (!side) return { x: port.left + port.width / 2 - g.left, y: y - g.top };
+      const offset =
+        (right.left - left.right) * (0.08 + (0.28 * (rank + 0.5)) / Math.max(1, inputs.size));
+      return {
+        side,
+        x: (src ? left.right + offset : right.left - offset) - g.left,
+        y: (side === 'above' ? bounds.top + 1.5 : bounds.bottom - 1.5) - g.top,
+      };
+    }
+    const moving = drag?.active ? drag : null,
+      target = moving?.target || hover;
+    const pendingSource = moving?.attr || armed,
+      pendingChannel = moving?.channel || awaiting;
+    const targetId = target?.dataset.dst || (target?.dataset.src ? pendingChannel : null);
+    const idle = !moving && !armed && !awaiting;
+    const hinted =
+      idle &&
+      (grid.querySelector('.map-socket:focus-visible') || grid.querySelector('.map-socket:hover'));
+    const srcHint = hinted?.dataset?.src;
+    const jack = hinted && end(srcHint || hinted.dataset.dst, !!srcHint, 0);
+    if (jack && !jack.side) {
+      const dx = srcHint ? 12 : -12;
+      hint.style.setProperty('--hint-color', hinted.style.getPropertyValue('--socket'));
+      hint.setAttribute('d', 'M' + jack.x + ' ' + jack.y + 'q' + dx / 2 + ' 0 ' + dx + ' 5');
+    } else hint.removeAttribute('d');
+    const specs = [];
+    for (const [id] of inputs) {
+      const src = selectedSource(id);
+      if (!src || id === moving?.original || id === targetId) continue;
+      const rank = specs.length,
+        a = end(src, true, rank),
+        b = end(id, false, rank);
+      if (a && b) specs.push({ id, channel: id, rank, a, b, color: CHANNEL_COLORS[id] });
+    }
+    if (moving || armed || awaiting) {
+      const fromSource = moving ? moving.fromSource : !!armed;
+      const anchor = end(fromSource ? pendingSource : pendingChannel, fromSource, 0);
+      if (anchor) {
+        const snapped = target
+          ? end(fromSource ? target.dataset.dst : target.dataset.src, !fromSource, 0)
+          : null;
+        const cursor = moving || point;
+        const tip =
+          snapped ||
+          (cursor
+            ? { x: cursor.x - g.left, y: cursor.y - g.top }
+            : { x: (left.right + right.left) / 2 - g.left, y: anchor.y + 12 });
+        specs.push({
+          id: moving?.original || 'loose',
+          channel: null,
+          rank: 0,
+          a: fromSource ? anchor : tip,
+          b: fromSource ? tip : anchor,
+          color: CHANNEL_COLORS[targetId || pendingChannel] || 'var(--accent)',
+          tip: snapped ? null : tip,
+          loose: true,
+        });
+      }
+    }
+    physics.update(specs);
+  }
+  function queueDraw() {
+    if (!queued)
+      queued = requestAnimationFrame(() => {
+        queued = 0;
+        draw();
+      });
+  }
+  function setPreview(key, attr) {
+    const next = key && attr ? JSON.stringify([key, attr]) : null;
+    if (next !== previousPreview) {
+      previousPreview = next;
+      preview?.(key, attr);
+    }
+  }
+  function clearArming() {
+    hover?.classList.remove('cable-target');
+    armed = awaiting = hover = point = null;
+    refreshInputStates();
+    setPreview(null, null);
+    queueDraw();
+  }
+  function arm(name, channel) {
+    clearArming();
+    armed = name;
+    awaiting = channel;
+    refreshInputStates();
+    queueDraw();
+  }
+  function nearestTarget(event, srcAnchor, attr, id) {
+    const b = document.elementFromPoint(event.clientX, event.clientY)?.closest('.map-socket');
+    if (!b || !grid.contains(b) || (srcAnchor ? !b.dataset.dst : !b.dataset.src)) return null;
+    return canConnect(b.dataset.dst || id, b.dataset.src || attr) ? b : null;
+  }
+  function markTarget(b) {
+    hover?.classList.remove('cable-target');
+    hover = b;
+    b?.classList.add('cable-target');
+    if (b) setPreview(b.dataset.dst || drag?.channel || awaiting, b.dataset.src || drag?.attr || armed);
+    else setPreview(null, null);
+  }
+  function unpatch(id, keepLoose) {
+    const attr = selectedSource(id);
+    if (!attr) return;
+    clearArming();
+    if (keepLoose && outputs.get(attr).hidden) {
+      search.value = '';
+      search.oninput();
+    }
+    connect(id, null);
+    selected = id;
+    if (keepLoose) {
+      arm(attr, null);
+      outputs.get(attr)?.focus({ preventScroll: true });
+    }
+    status.textContent = channels[id] + ' disconnected';
+  }
+  function patch(id, attr, original) {
+    if (!canConnect(id, attr)) return;
+    clearArming();
+    connect(id, attr, original);
+    selected = id;
+    refreshInputStates();
+    draw();
+    inputs.get(id)?.focus({ preventScroll: true });
+    status.textContent = attr + ' → ' + channels[id];
+  }
+  function filter() {
+    clearArming();
+    for (const [name, b] of outputs)
+      b.hidden = !name.toLowerCase().includes(search.value.trim().toLowerCase());
+    empty.hidden = [...outputs.values()].some((b) => !b.hidden);
+    draw();
+  }
+  search.oninput = () => {
+    saveView('query', search.value);
+    filter();
+  };
+  function down(e) {
+    if (e.button !== 0 || !e.isPrimary || drag) return;
+    suppressClick = false;
+    const b = e.target.closest('.map-socket'),
+      wire = e.target.closest('.cable-hit,.cable-plug');
+    if (!b && !wire) return;
+    if (e.pointerType === 'touch' && b && !e.target.closest('i')) return;
+    let attr = b?.dataset.src,
+      channel = b?.dataset.dst,
+      fromSource = !!attr;
+    if (wire) {
+      channel = wire.parentNode.dataset.channel;
+      if (!channel) {
+        attr = armed;
+        if (!attr) return;
+        fromSource = true;
+      } else {
+        const path = wire.parentNode.querySelector('.cable-hit'),
+          m = path.getScreenCTM();
+        const a = path.getPointAtLength(0).matrixTransform(m),
+          z = path.getPointAtLength(path.getTotalLength()).matrixTransform(m);
+        fromSource =
+          Math.hypot(e.clientX - a.x, e.clientY - a.y) > Math.hypot(e.clientX - z.x, e.clientY - z.y);
+      }
+    }
+    const connected = channel && selectedSource(channel);
+    if (connected) {
+      attr = connected;
+      if (b) fromSource = true;
+    }
+    drag = {
+      pid: e.pointerId,
+      x: e.clientX,
+      y: e.clientY,
+      startX: e.clientX,
+      startY: e.clientY,
+      attr,
+      channel,
+      fromSource,
+      original: connected ? channel : null,
+      active: false,
+      target: null,
+    };
+  }
+  function move(e) {
+    if (drag && drag.pid === e.pointerId) {
+      if (!drag.active && Math.hypot(e.clientX - drag.startX, e.clientY - drag.startY) < 4) return;
+      if (!drag.active) {
+        clearArming();
+        drag.active = true;
+        grid.setPointerCapture(e.pointerId);
+        grid.classList.add('patching');
+        refreshInputStates();
+        suppressClick = true;
+      }
+      drag.x = e.clientX;
+      drag.y = e.clientY;
+      drag.target = nearestTarget(e, drag.fromSource, drag.attr, drag.channel);
+      markTarget(drag.target);
+      draw();
+    } else if (!drag && (armed || awaiting) && e.pointerType !== 'touch' && grid.contains(e.target)) {
+      point = { x: e.clientX, y: e.clientY };
+      markTarget(nearestTarget(e, !!armed, armed, awaiting));
+      draw();
+    }
+  }
+  function finish(e, cancelled) {
+    if (!drag || e.pointerId !== drag.pid) return;
+    const d = drag;
+    drag = null;
+    if (!d.active) return;
+    const b = cancelled ? null : nearestTarget(e, d.fromSource, d.attr, d.channel);
+    grid.classList.remove('patching');
+    markTarget(null);
+    if (grid.hasPointerCapture(d.pid)) grid.releasePointerCapture(d.pid);
+    if (b) patch(b.dataset.dst || d.channel, b.dataset.src || d.attr, d.original);
+    else if (!cancelled && d.original) {
+      physics.retract(d.original, d.fromSource);
+      unpatch(d.original, false);
+    } else {
+      if (!d.original) physics.retract('loose', d.fromSource);
+      clearArming();
+      draw();
+    }
+  }
+  function clicked(e) {
+    if (suppressClick && e.detail) {
+      e.preventDefault();
+      e.stopPropagation();
+      suppressClick = false;
+      return;
+    }
+    const b = e.target.closest('.map-socket');
+    if (!b) return;
+    if (b.dataset.src) {
+      if (awaiting) patch(awaiting, b.dataset.src);
+      else arm(armed === b.dataset.src ? null : b.dataset.src, null);
+    } else {
+      const id = b.dataset.dst;
+      if (armed) {
+        patch(id, armed);
+        return;
+      }
+      if (e.target.closest('i') && selectedSource(id)) {
+        unpatch(id, true);
+        return;
+      }
+      choose(id);
+      selected = id;
+      arm(null, id);
+      inputs.get(id).focus({ preventScroll: true });
+    }
+  }
+  function keydown(e) {
+    if (e.key === 'Escape') {
+      if (drag) finish({ pointerId: drag.pid }, true);
+      clearArming();
+      markTarget(null);
+      return;
+    }
+    const id = grid.contains(e.target) && e.target.closest('.map-socket')?.dataset.dst;
+    if (id && ['Delete', 'Backspace'].includes(e.key)) {
+      e.preventDefault();
+      unpatch(id, true);
+    }
+  }
+  grid.addEventListener('pointerdown', down);
+  grid.addEventListener('click', clicked, true);
+  grid.addEventListener('focusin', (e) => {
+    queueDraw();
+    if (!(armed || awaiting) || drag) return;
+    const b = e.target.closest('.map-socket');
+    if (
+      b?.matches(':focus-visible') &&
+      ((armed && b.dataset.dst && canConnect(b.dataset.dst, armed)) ||
+        (awaiting && b.dataset.src && canConnect(awaiting, b.dataset.src)))
+    ) {
+      markTarget(b);
+      queueDraw();
+    }
+  });
+  grid.addEventListener('pointerover', queueDraw);
+  grid.addEventListener('focusout', queueDraw);
+  grid.addEventListener('pointerleave', () => {
+    if (!drag) {
+      point = null;
+      markTarget(null);
+      queueDraw();
+    }
+  });
+  for (const [list, key] of [
+    [outlets, 'sourcesTop'],
+    [inlets, 'channelsTop'],
+  ]) {
+    list.onscroll = () => {
+      saveView(key, list.scrollTop);
+      queueDraw();
+    };
+  }
+  let gripStart = null;
+  grip.onpointerdown = (e) => {
+    if (!e.isPrimary || e.button !== 0) return;
+    gripStart = { y: e.clientY, height: Math.max(inlets.clientHeight, outlets.clientHeight) };
+    grip.setPointerCapture(e.pointerId);
+    e.preventDefault();
+  };
+  grip.onpointermove = (e) => {
+    if (gripStart) resize(gripStart.height + e.clientY - gripStart.y);
+  };
+  grip.onpointerup =
+    grip.onpointercancel =
+    grip.onlostpointercapture =
+      () => {
+        if (gripStart && height != null) saveView('height', height);
+        gripStart = null;
+      };
+  grip.ondblclick = () => {
+    height = null;
+    saveView('height', null);
+    grid.style.removeProperty('--list-height');
+    queueDraw();
+  };
+  grip.onkeydown = (e) => {
+    const steps = { ArrowUp: -12, ArrowDown: 12, Home: -420, End: 420 };
+    if (e.key in steps) {
+      e.preventDefault();
+      resize(Math.max(inlets.clientHeight, outlets.clientHeight) + steps[e.key]);
+      saveView('height', height);
+    }
+  };
+  host.updateSelection = (id) => {
+    selected = id;
+    refreshInputStates();
+    queueDraw();
+  };
+  host.disconnectSelected = () => unpatch(selected, true);
+  host.startBoard = () => {
+    physics = createMappingCords(svg);
+    search.value = readView('query', '');
+    filter();
+    const savedHeight = readView('height', null);
+    if (savedHeight != null) resize(savedHeight);
+    outlets.scrollTop = readView('sourcesTop', 0);
+    inlets.scrollTop = readView('channelsTop', 0);
+    observer = new ResizeObserver(queueDraw);
+    observer.observe(grid);
+    listeners = new AbortController();
+    const options = { signal: listeners.signal };
+    window.addEventListener('pointermove', move, options);
+    window.addEventListener('pointerup', (e) => finish(e, false), options);
+    window.addEventListener('pointercancel', (e) => finish(e, true), options);
+    grid.addEventListener(
+      'lostpointercapture',
+      (e) => {
+        if (e.target === grid) finish(e, true);
+      },
+      options,
+    );
+    window.addEventListener('keydown', keydown, options);
+    document.addEventListener(
+      'pointerdown',
+      (e) => {
+        if (!grid.contains(e.target) && !drag) {
+          markTarget(null);
+          clearArming();
+        }
+      },
+      options,
+    );
+    refreshInputStates();
+    queueDraw();
+  };
+  host.stopBoard = () => {
+    listeners?.abort();
+    observer?.disconnect();
+    cancelAnimationFrame(queued);
+    queued = 0;
+    physics?.dispose();
+    physics = null;
+    drag = armed = awaiting = point = hover = null;
+    setPreview(null, null);
+  };
   return host;
 }
-if (!customElements.get('studio-map-board')) customElements.define('studio-map-board',class extends HTMLElement {
-  connectedCallback() {
-    this.observer = new ResizeObserver(() => this.drawConnections());
-    this.observer.observe(this);
-  }
-  disconnectedCallback() { this.observer?.disconnect(); }
-});
+if (!customElements.get('studio-map-board'))
+  customElements.define(
+    'studio-map-board',
+    class extends HTMLElement {
+      connectedCallback() {
+        this.startBoard();
+      }
+      disconnectedCallback() {
+        this.stopBoard();
+      }
+    },
+  );

@@ -1,10 +1,9 @@
 export const catalog = {
   workspace: {
-    name: 'Workspace',
+    name: 'Home',
     group: 'Project',
     tabs: {
-      contents: 'Contents',
-      documents: 'Documents',
+      contents: 'Workspaces',
       import: 'Import',
       history: 'History',
     },
@@ -76,7 +75,7 @@ export const sections = {
 const paths = {
   detach: 'M13 4h7v7 M20 4l-10 10 M9 5H4v15h15v-5',
   pin: 'M8 3h8l-1 6 3 4v2H6v-2l3-4z M12 15v6',
-  workspace: 'M3 6h7l2 2h9v12H3z M4 3h6l2 2h7',
+  workspace: 'M3 11 12 3l9 8 M5 10v11h5v-7h4v7h5V10',
   data: 'M3 5c0-3 18-3 18 0s-18 3-18 0v13c0 4 18 4 18 0V5M3 11c0 4 18 4 18 0',
   explore: 'M4 4l4 16 3-7 7-3z M16 17l4 4',
   analyze: 'M3 20h18M6 17v-5M12 17V6M18 17v-8',

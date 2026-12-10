@@ -272,16 +272,36 @@ function ruleBuilder(ui, h, mode, scope, onApply) {
         return values.length && { ...base, type: 'categorical', values };
       };
     } else {
-      const lower = ui.number(fieldKey + '.min', 0, { step: 'any' }),
-        upper = ui.number(fieldKey + '.max', 10, { step: 'any' });
-      rows.replaceChildren(ui.row('Minimum', lower), ui.row('Maximum', upper));
-      read = () =>
-        upper.valueAsNumber >= lower.valueAsNumber && {
-          ...base,
-          type: 'numeric',
-          min: lower.valueAsNumber,
-          max: upper.valueAsNumber,
-        };
+      // Read the current scalar attribute directly on demand. The sliders never materialize a value array.
+      const prefix = capital(scope),
+        key = scope === 'node' ? 'nodeIndices' : 'edgeIndices';
+      h.network['get' + prefix + 'AttributeBuffer'](attr.name);
+      const extent = h.network.withBufferAccess(
+        () => {
+          const values = h.network['get' + prefix + 'AttributeBuffer'](attr.name).view;
+          let min = Infinity,
+            max = -Infinity;
+          for (const id of h.network[key]) {
+            const value = Number(values[id]);
+            if (Number.isFinite(value)) {
+              min = Math.min(min, value);
+              max = Math.max(max, value);
+            }
+          }
+          return Number.isFinite(min) ? [min, max] : [0, 1];
+        },
+        { [key]: true },
+      );
+      const range = ui.interval(fieldKey, extent, {
+        sliderMin: extent[0],
+        sliderMax: extent[0] === extent[1] ? extent[1] + 1 : extent[1],
+        step: 'any',
+      });
+      rows.replaceChildren(ui.row('Range', range));
+      read = () => {
+        const [min, max] = range.values();
+        return max >= min && { ...base, type: 'numeric', min, max };
+      };
     }
   }
   draw();
@@ -542,7 +562,12 @@ function inspector(ui, h) {
         };
       }
       const line = fields.insertRow();
-      line.insertCell().append(markField(ui.action(attr.name, () => ui.inspectField(scope,attr.name)),attr.name));
+      line.insertCell().append(
+        markField(
+          ui.action(attr.name, () => ui.inspectField(scope, attr.name)),
+          attr.name,
+        ),
+      );
       line.insertCell().textContent =
         attr.type + (attr.dimension > 1 ? ' × ' + attr.dimension : '');
       control.setAttribute('aria-label', attr.name);
@@ -583,7 +608,14 @@ function styles(ui, h) {
       node = kind === 'Nodes',
       prefix = 'style.emphasis.' + state + '.' + kind + '.';
     const magnitude = (label, k, value) =>
-      ui.row(label, ui.number(prefix + k, value, { min: 0, step: 0.05 }));
+      ui.row(
+        label,
+        ui.number(prefix + k, value, {
+          min: 0,
+          sliderMax: ['blendAlpha', 'tintAlpha', 'autoMix'].includes(k) ? 1 : 3,
+          step: 0.05,
+        }),
+      );
     const paint = (label, k, value) => ui.row(label, ui.color(prefix + k, value));
     const list = [
       magnitude(node ? 'Size' : 'Width', 'size', 1),

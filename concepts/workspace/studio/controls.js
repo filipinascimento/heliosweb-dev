@@ -3,6 +3,7 @@ import { button, el, fold, icon } from './catalog.js';
 
 export function createControls({ show, detach, openNetwork, onChange }) {
   const parts = new Map();
+  const numericOptions = new WeakMap();
   let values = Object.create(null);
   const get = (key, fallback) => Object.hasOwn(values, key) ? values[key] : fallback;
   function set(key, value) {
@@ -14,9 +15,158 @@ export function createControls({ show, detach, openNetwork, onChange }) {
     input.type = type;
     input.value = get(key, initial) ?? '';
     for (const prop of ['min', 'max', 'step']) if (options[prop] != null) input[prop] = options[prop];
-    input.onchange = () => set(key, type === 'number' ? input.valueAsNumber : input.value);
+    if (type === 'number') {
+      numericOptions.set(input, options);
+      input.step = options.step ?? 'any';
+    }
+    input.onchange = event => {
+      if (type === 'number' && (!Number.isFinite(input.valueAsNumber) || !input.validity.valid)) {
+        input.value = get(key, initial);
+        event.stopImmediatePropagation();
+        return;
+      }
+      set(key, type === 'number' ? input.valueAsNumber : input.value);
+    };
     return input;
   }
+
+  function numberRange(input, limits, name, constrain = value => value) {
+    const min = Number(limits.sliderMin ?? limits.min);
+    const max = Number(limits.sliderMax ?? limits.max);
+    if (!Number.isFinite(min) || !Number.isFinite(max) || max <= min) return null;
+    const log = limits.scale === 'log' && min > 0;
+    const step = Number(limits.step) || (max - min) / 200;
+    const integer = Number.isInteger(Number(limits.step)) && Number(limits.step) >= 1;
+    const slider = el('input', null, 'value-track');
+    slider.type = 'range';
+    slider.min = log ? '0' : String(min);
+    slider.max = log ? '1000' : String(max);
+    slider.step = log ? '1' : String(step);
+    slider.setAttribute('aria-label', name + ' slider');
+    input.setAttribute('aria-label', name);
+    // Exact entry and fine keyboard adjustments are independent of track resolution.
+    input.step = integer ? '1' : 'any';
+    function sync() {
+      const v = input.valueAsNumber;
+      if (!Number.isFinite(v)) return;
+      const bounded = Math.min(max, Math.max(min, v));
+      slider.value = log ? 1000 * Math.log(bounded / min) / Math.log(max / min) : bounded;
+      slider.setAttribute('aria-valuetext', input.value);
+      slider.style.setProperty('--value-position', (100 * (slider.valueAsNumber - Number(slider.min)) /
+        (Number(slider.max) - Number(slider.min))) + '%');
+    }
+    function publish(value, commit) {
+      input.value = String(Number(constrain(value).toPrecision(10)));
+      input.dispatchEvent(new Event(commit ? 'change' : 'input', { bubbles: true }));
+      sync();
+    }
+    function fromSlider(commit) {
+      const v = slider.valueAsNumber;
+      const raw = log ? min * (max / min) ** (v / 1000) : v;
+      publish(integer ? Math.round(raw / Number(limits.step)) * Number(limits.step) : raw, commit);
+    }
+    slider.addEventListener('input', () => fromSlider(false));
+    slider.addEventListener('change', event => { event.stopPropagation(); fromSlider(true); });
+    input.addEventListener('input', sync);
+    input.addEventListener('change', sync);
+    function fineStep(event) {
+      if (!['ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(event.key)) return;
+      if (event.currentTarget === input && (event.key === 'ArrowLeft' || event.key === 'ArrowRight')) return;
+      if (!event.shiftKey) return;
+      event.preventDefault();
+      const sign = event.key === 'ArrowUp' || event.key === 'ArrowRight' ? 1 : -1;
+      const v = input.valueAsNumber;
+      if (!Number.isFinite(v)) return;
+      const increment = log ? Math.max(Math.abs(v), min) * Math.expm1(Math.log(max / min) / 1000) : step;
+      const delta = integer ? 1 : increment / 10;
+      const low = input.min === '' ? -Infinity : Number(input.min);
+      const high = input.max === '' ? Infinity : Number(input.max);
+      publish(Math.max(low,Math.min(high,v + sign * delta)), true);
+    }
+    slider.addEventListener('keydown', fineStep);
+    input.addEventListener('keydown', fineStep);
+    slider.title = 'Use the arrow keys to adjust. Hold Shift for a fine step.';
+    sync();
+    return slider;
+  }
+
+  // One value per endpoint is saved in the workspace, including inverted output ranges.
+  function interval(key, initial, limits = {}) {
+    const bounds = {...limits};
+    const lo = Math.min(...initial), hi = Math.max(...initial);
+    bounds.sliderMin ??= bounds.min ?? lo;
+    bounds.sliderMax ??= bounds.max ?? (hi > lo ? hi : lo + 1);
+    const wrap = el('div', null, 'interval-control');
+    wrap.setAttribute('role','group');
+    const values = ['min','max'].map((suffix, i) => field('number',key + '.' + suffix,initial[i],bounds));
+    const track = el('div', null, 'interval-track');
+    function ordered(i, v) {
+      if (limits.allowReverse) return v;
+      return i === 0 ? Math.min(v, values[1].valueAsNumber) : Math.max(v, values[0].valueAsNumber);
+    }
+    const rails = values.map((input, i) => numberRange(input, bounds,
+      i === 0 ? 'Minimum' : 'Maximum', v => ordered(i,v)));
+    wrap.values = () => values.map(input => input.valueAsNumber);
+    function sync() {
+      for (let i = 0; i < 2; ++i) {
+        const rail = rails[i];
+        if (!rail) continue;
+        const percent = Number.parseFloat(rail.style.getPropertyValue('--value-position')) || 0;
+        track.style.setProperty(i ? '--end':'--start', percent + '%');
+      }
+    }
+    function cap(i) {
+      const other = values[1-i].valueAsNumber;
+      const current = values[i].valueAsNumber;
+      if (!limits.allowReverse && Number.isFinite(other) &&
+          (i === 0 ? current > other : current < other)) values[i].value = other;
+    }
+    values.forEach((input,i) => {
+      input.addEventListener('change', () => cap(i), {capture:true});
+      input.addEventListener('change', sync);
+      input.addEventListener('input', sync);
+    });
+    for (const rail of rails) if (rail) track.append(rail);
+    if (rails.every(Boolean)) {
+      // A click on the interval track operates its nearest handle. Both handles
+      // are also individually focusable native sliders for keyboard adjustment.
+      let active = null;
+      const fraction = event => {
+        const bounds = track.getBoundingClientRect();
+        return Math.min(1,Math.max(0,(event.clientX - bounds.left - 5) / Math.max(1,bounds.width - 10)));
+      };
+      function move(event, commit) {
+        if (!active) return;
+        active.value = Number(active.min) + fraction(event) * (Number(active.max) - Number(active.min));
+        active.dispatchEvent(new Event(commit ? 'change' : 'input', {bubbles:true}));
+      }
+      track.onpointerdown = event => {
+        if (event.target !== track || event.button !== 0) return;
+        const position = fraction(event);
+        const a = parseFloat(rails[0].style.getPropertyValue('--value-position')) / 100;
+        const b = parseFloat(rails[1].style.getPropertyValue('--value-position')) / 100;
+        active = rails[a === b ? (position <= a ? 0 : 1) : (Math.abs(position-a) < Math.abs(position-b) ? 0 : 1)];
+        active.focus({preventScroll:true});
+        track.setPointerCapture(event.pointerId);
+        move(event,false);
+      };
+      track.onpointermove = event => { if (track.hasPointerCapture(event.pointerId)) move(event,false); };
+      track.onpointerup = event => {
+        if (!track.hasPointerCapture(event.pointerId)) return;
+        move(event,true);
+        active = null;
+        track.releasePointerCapture(event.pointerId);
+      };
+      track.onpointercancel = () => {
+        if (active) active.dispatchEvent(new Event('change', {bubbles:true}));
+        active = null;
+      };
+    }
+    wrap.append(values[0], track, values[1]);
+    sync();
+    return wrap;
+  }
+
   const normalize = item => Array.isArray(item) ? item : [item, item];
   function select(key, choices, initial, change) {
     const input = el('select');
@@ -56,6 +206,15 @@ export function createControls({ show, detach, openNetwork, onChange }) {
   function row(label, control) {
     const node = el('div', null, 'control-row');
     const caption = el('span', label);
+    if (control.type === 'number' && numericOptions.has(control)) {
+      const slider = numberRange(control, numericOptions.get(control), label);
+      if (slider) {
+        const pair = el('div', null, 'value-control');
+        pair.append(slider,control);
+        node.append(caption,pair);
+        return node;
+      }
+    }
     if (control.matches('input,select,textarea')) {
       if (!control.hasAttribute('aria-label')) control.setAttribute('aria-label',label);
       const wrapper = el('label');
@@ -86,7 +245,7 @@ export function createControls({ show, detach, openNetwork, onChange }) {
     parts.set(id,node);
     return node;
   }
-  return { parts, get, set, row, group, part, select, toggle, segment, action: button, more: fold,
+  return { parts, get, set, row, group, part, select, interval, toggle, segment, action: button, more: fold,
     show, openNetwork,
     number: (key, initial, opts) => field('number',key,initial,opts),
     color: (key, initial) => field('color',key,initial),

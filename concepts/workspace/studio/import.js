@@ -24,7 +24,7 @@ function position(graph) {
     );
   return graph;
 }
-export function generator(body, create) {
+export function generator(body, create, actionLabel = 'Create workspace') {
   const model = selector([
     'Small world',
     'Preferential attachment',
@@ -70,7 +70,7 @@ export function generator(body, create) {
   }
   model.onchange = update;
   update();
-  const go = button('Create workspace', async () => {
+  const go = button(actionLabel, async () => {
     go.disabled = true;
     try {
       const [, , key, method] = specs[model.value],
@@ -138,7 +138,7 @@ function parse(text) {
     throw Error('Check the column names and number of fields.');
   return { header, data };
 }
-export function tables(body, create) {
+export function tables(body, create, actionLabel = 'Import as new workspace') {
   const status = el('p', null, 'meta'),
     preview = el('div');
   const files = {};
@@ -174,7 +174,7 @@ export function tables(body, create) {
       for (const v of r) tr.insertCell().textContent = v;
     }
     status.textContent = n.data.length + ' nodes · ' + e.data.length + ' edges';
-    const submit = button('Import as new workspace', async () => {
+    const submit = button(actionLabel, async () => {
       submit.disabled = true;
       let g;
       try {

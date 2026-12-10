@@ -86,6 +86,7 @@ jobs:
           python -m http.server 8719 --bind 127.0.0.1 --directory website/site &
           server=$!
           trap 'kill "$server"' EXIT
+          node tests/mapping-cables.mjs ./helios-web
           node smoke.mjs http://127.0.0.1:8719 ./helios-web
 
       - uses: actions/upload-pages-artifact@v3

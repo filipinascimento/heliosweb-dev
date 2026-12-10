@@ -1,9 +1,12 @@
-import { createGraph, emptyGraph } from './graph.js';
+import {homeView,workspaceGlyph} from './home-view.js';
+import {loadExample} from './workspace-examples.js';
+import { createGraph } from './graph.js';
 import { catalog, sections, icon, el, button, fold } from './catalog.js';
 import { createControls } from './controls.js';
 import { styleView, sceneView } from './style-views.js';
 import { exploreView, dataView, analyzeView } from './network-views.js';
 import { motionView, figureView, diagnosticsView } from './view-views.js';
+import { enablePanelDragging, addWidthHandle } from './panel-drag.js';
 import { mountCanvasTools } from './canvas-tools.js';
 import { markField } from './fields.js';
 import { tables, generator } from './import.js';
@@ -84,6 +87,10 @@ function setNavExpanded(expand) {
   $('fold').setAttribute('aria-expanded', String(expand));
 }
 function stats() {
+  if(library?.empty()){
+    $('counts').textContent='0 nodes · 0 edges';
+    $('selection-count').textContent='0 selected';return;
+  }
   const count = h.network;
   const sel = h.behavior.selection.state;
   $('counts').textContent =
@@ -166,8 +173,11 @@ function place(p, dock, x, y) {
   p.box.classList.toggle('floating', p.dock === 'float');
   p.box.dataset.dock = p.dock;
   const host = $(p.dock === 'float' ? 'floats' : p.dock);
+  const neighbor = [...host.children].find(box => box !== p.box);
+  if (neighbor && p.dock !== 'float') p.width = panels.get(neighbor.dataset.key).width;
   host.append(p.box);
   p.box.style.width = p.width + 'px';
+  p.resizeHandle.setAttribute('aria-valuenow',p.width);
   p.x = x;
   p.y = y;
   p.box.style.left =
@@ -203,22 +213,37 @@ function detach(key) {
   focus(key);
   scheduleDraft();
 }
+function resizeDock(p, width) {
+  const group = p.dock === 'float' ? [p] : [...panels.values()].filter(other => other.dock === p.dock);
+  for (const member of group) {
+    member.width = Math.max(240, Math.min(650, Math.round(width)));
+    member.box.style.width = member.width + 'px';
+    member.resizeHandle.setAttribute('aria-valuenow', member.width);
+  }
+}
 function placement(p) {
   const body = dialog(specs[p.key].name);
+  const destinations = el('div',null,'dock-choices');
+  body.append(destinations);
   for (const [dest, name] of [
     ['left', 'Attach left'],
     ['right', 'Attach right'],
     ['bottom', 'Attach below graph'],
     ['float', 'Float on canvas'],
-  ])
-    body.append(
-      row(name, p.dock === dest ? 'Current' : '', () => {
-        place(p, dest);
-        setPinned(p, true);
-        close();
-        scheduleDraft();
-      }),
-    );
+  ]) {
+    const option = button(name, () => {
+      place(p, dest);
+      setPinned(p, true);
+      close();
+      scheduleDraft();
+    },'dock-choice');
+    option.dataset.side = dest;
+    option.setAttribute('aria-pressed',String(p.dock === dest));
+    const diagram = el('span',null,'dock-diagram');
+    diagram.setAttribute('aria-hidden','true');
+    option.prepend(diagram);
+    destinations.append(option);
+  }
   body.append(
     row(p.pinned ? 'Unpin panel' : 'Keep panel open', '', () => {
       setPinned(p, !p.pinned);
@@ -229,12 +254,11 @@ function placement(p) {
   const size = el('input');
   size.type = 'range';
   size.min = 240;
-  size.max = 600;
+  size.max = 650;
   size.value = p.width;
   size.setAttribute('aria-label', 'Panel width');
   size.oninput = () => {
-    p.width = +size.value;
-    p.box.style.width = p.width + 'px';
+    resizeDock(p,Number(size.value));
     scheduleDraft();
   };
   body.append(heading('Width'), size);
@@ -265,45 +289,6 @@ function placement(p) {
     }));
   }
 }
-function dragging(p, header) {
-  header.onpointerdown = (e) => {
-    if (e.button !== 0 || e.target.closest('button')) return;
-    const box = p.box.getBoundingClientRect(),
-      dx = e.clientX - box.left,
-      dy = e.clientY - box.top,
-      org = [e.clientX, e.clientY];
-    let moved = false;
-    const move = (ev) => {
-      if (!moved && Math.hypot(ev.clientX - org[0], ev.clientY - org[1]) < 6)
-        return;
-      moved = true;
-      if (p.dock !== 'float')
-        place(p, 'float', ev.clientX - dx, ev.clientY - dy);
-      p.box.style.left =
-        Math.max(0, Math.min(innerWidth - p.box.offsetWidth, ev.clientX - dx)) +
-        'px';
-      p.box.style.top =
-        Math.max(0, Math.min(innerHeight - 50, ev.clientY - dy)) + 'px';
-    };
-    const end = (ev) => {
-      document.removeEventListener('pointermove', move);
-      document.removeEventListener('pointerup', end);
-      document.removeEventListener('pointercancel', end);
-      if (!moved) return;
-      p.x = p.box.offsetLeft;
-      p.y = p.box.offsetTop;
-      const left = $('library').getBoundingClientRect().right;
-      if (ev.clientY > innerHeight - 45) place(p, 'bottom');
-      else if (ev.clientX < left + 45) place(p, 'left');
-      else if (ev.clientX > innerWidth - 45) place(p, 'right');
-      setPinned(p, true);
-      scheduleDraft();
-    };
-    document.addEventListener('pointermove', move);
-    document.addEventListener('pointerup', end);
-    document.addEventListener('pointercancel', end);
-  };
-}
 function openPanel(key, tab) {
   const spec = specs[key];
   let p = panels.get(key);
@@ -325,6 +310,8 @@ function openPanel(key, tab) {
     tabs.setAttribute('role', 'tablist');
     tabs.setAttribute('aria-label', spec.name);
     content.append(body);
+    box.addEventListener('focusin',() => focus(key));
+    box.addEventListener('pointerdown',() => focus(key));
     const menu = button('⋯', () => placement(p), 'place');
     menu.setAttribute('aria-label', 'Arrange ' + spec.name);
     const x = button(
@@ -337,18 +324,38 @@ function openPanel(key, tab) {
       '',
     );
     x.setAttribute('aria-label', 'Close ' + spec.name);
-    const sizeSheet = button('↕', () => {
-      const sizes = ['half', 'tall', 'peek'];
-      const size = sizes[(sizes.indexOf(document.body.dataset.sheet || 'half') + 1) % sizes.length];
+    const sheetSizes = ['peek','half','tall'];
+    function setSheetSize(size) {
       document.body.dataset.sheet = size;
-      sizeSheet.title = 'Sheet height · ' + size;
-      sizeSheet.setAttribute('aria-label', 'Change sheet height · ' + size);
+      sizeSheet.title = 'Change sheet height · ' + size;
+      sizeSheet.setAttribute('aria-label',sizeSheet.title);
+    }
+    const sizeSheet = button('↕', () => {
+      const current = sheetSizes.indexOf(document.body.dataset.sheet || 'half');
+      setSheetSize(sheetSizes[(current+1)%sheetSizes.length]);
     }, 'sheet-size');
+    header.addEventListener('pointerdown', event => {
+      if (!matchMedia('(max-width:800px)').matches || !event.isPrimary || event.button!==0 || event.target.closest('button')) return;
+      header.setPointerCapture(event.pointerId);
+      const finish = end => {
+        if (end.pointerId !== event.pointerId) return;
+        header.removeEventListener('pointerup',finish);
+        header.removeEventListener('pointercancel',finish);
+        if (end.type !== 'pointerup') return;
+        const dy = end.clientY-event.clientY;
+        if (Math.abs(dy)<26 || Math.abs(dy)<Math.abs(end.clientX-event.clientX)) return;
+        const current = sheetSizes.indexOf(document.body.dataset.sheet || 'half');
+        setSheetSize(sheetSizes[Math.max(0,Math.min(2,current-Math.sign(dy)))]);
+      };
+      header.addEventListener('pointerup',finish);
+      header.addEventListener('pointercancel',finish);
+    });
     sizeSheet.title = 'Change sheet height';
     sizeSheet.setAttribute('aria-label', 'Change sheet height');
     header.append(icon(sections[key]?.owner || key), el('h1', spec.name), sizeSheet, pin, menu, x);
-    dragging(p, header);
+    enablePanelDragging(p,header,{ place, focus, commit:moved => {setPinned(moved,true); scheduleDraft();} });
     box.append(header, tabs, content);
+    p.resizeHandle = addWidthHandle(p,resizeDock,scheduleDraft);
     tabs.hidden = Boolean(sections[key]);
     place(p, saved?.dock || 'right', saved?.x, saved?.y);
     for (const [id, label] of Object.entries(spec.tabs)) {
@@ -373,6 +380,7 @@ function openPanel(key, tab) {
   return p;
 }
 function show(key, tab) {
+  if(library?.empty() && key!=='workspace'){key='workspace';tab='contents';}
   if (document.body.dataset.sheet === 'peek') document.body.dataset.sheet = 'half';
   const p = panels.get(key);
   if (!p)
@@ -435,7 +443,7 @@ function openNetwork() {
     const file = input.files[0];
     if (!file) return;
     const suffix = file.name.toLowerCase().replace(/\.zst$/, '').split('.').pop();
-    await h.loadNetwork(file, { format:suffix });
+    await library.loadFile(file,suffix);
     show('data','nodes');
     notice('Opened ' + file.name);
   });
@@ -468,19 +476,30 @@ function inspectField(scope,name) {
   paint(panels.get('data'),'fields');
 }
 
-function workspaceMenu() {
-  const body = dialog('Workspaces');
-  const list = el('div');
-  body.append(list);
-  library.list().then(docs => {
-    for (const item of docs) list.append(row(item.name,
-      item.id === library.current().id ? 'Current' : item.saved.nodes + ' nodes',
-      workspaceAction(async () => { close(); await library.open(item.id); })));
-  });
-  body.append(actions(button('New…',newDialog), button('Open file…',() => {close();pickWorkspace();}),
-    button('Manage…',() => {close();show('workspace','documents');}),
-    button('Arrange…',arrangementsMenu)));
+function manageDocument(item) {
+  const area=dialog('Manage workspace'), input=el('input',null,'field');
+  input.setAttribute('aria-label','Workspace name');input.value=item.name;
+  area.append(heading('Name'),input,actions(
+    button('Rename',workspaceAction(async()=>{await library.rename(input.value,item.id);close();},'Renamed workspace')),
+    button('Duplicate',workspaceAction(async()=>{await library.duplicate(item.id);close();show('workspace','contents');},'Duplicated workspace')),
+    button('Download',run(async()=>{close();dl(await library.pack(item.id),item.name+'.helios-workspace');}))));
+  if(item.id===library.current().id)area.append(button('Save workspace',workspaceAction(async()=>{
+    await library.save();close();
+  },'Saved workspace')));
+  input.select();
 }
+function renderHome(body,fromDialog=false){
+  const leave=()=>{if(fromDialog)close();};
+  homeView({body,library,
+    onOpen:item=>workspaceAction(async()=>{leave();await library.open(item.id);})(),
+    onExample:sample=>workspaceAction(async()=>{leave();await library.openExample(sample,loadExample);})(),
+    onManage:manageDocument,onNew:newDialog,onImport:()=>{leave();pickWorkspace();}});
+}
+window.addEventListener('studio:storage-upgrade-blocked',()=>{
+  $('notice').hidden=false;
+  $('notice').textContent='Close other Helios Studio tabs to update the workspace library.';
+});
+function workspaceMenu(){renderHome(dialog('Workspaces'),true);}
 let previousArrangement;
 function arrangementsMenu() {
   const body = dialog('Arrange workspace');
@@ -504,122 +523,20 @@ function arrangementsMenu() {
 }
 function workspaceView(body, tab) {
   const doc = library?.current();
-  const name = doc?.name || 'Research topics';
   if (tab === 'debug') {
     body.append(...diagnosticsView(controls,h));
     return;
   }
-  if (tab === 'contents') {
-    const docLine = el('div', null, 'doc-line');
-    const docButton = button(name, () => show('workspace', 'documents'), 'doc-title');
-    docButton.title = 'Manage workspaces';
-    docLine.append(docButton, el('small', doc?.draft ? 'Local draft' : 'Local', 'hint'));
-    const nums = el('div', null, 'numbers');
-    for (const [n, tabName] of [[h.network.nodeCount, 'nodes'], [h.network.edgeCount, 'edges']]) {
-      const count = button('', () => show('data', tabName), '');
-      count.append(el('b', n.toLocaleString()), document.createTextNode(' ' + tabName));
-      nums.append(count);
-    }
-    const identity = el('div', null, 'identity');
-    identity.append(docLine, nums);
-    body.append(identity, actions(button('Open network…', openNetwork),
-      button('Save workspace', workspaceAction(() => library.save(), 'Saved workspace'))));
-    const field = h.behavior.mappers.getChannelConfig('node', 'color');
-    const source =
-      [field?.attributes].flat().filter(Boolean).join(', ') || 'Fixed value';
-    body.append(
-      linkTo(
-        'data',
-        'nodes',
-        'Network data',
-        h.network.directed ? 'Directed graph' : 'Undirected graph',
-      ),
-      linkTo('style', 'nodes', 'Node color', source),
-    );
-    if (
-      Array.isArray(field?.range) &&
-      field.range.every((v) => typeof v === 'string')
-    ) {
-      const line = el('div', null, 'colorline');
-      for (const c of field.range.slice(0, 18)) {
-        const i = el('i');
-        i.style.background = c;
-        line.append(i);
-      }
-      body.lastElementChild.append(line);
-    }
-    body.append(
-      linkTo(
-        'explore',
-        'select',
-        'Selection',
-        $('selection-count').textContent,
-      ),
-      linkTo(
-        'explore',
-        'filter',
-        'Graph filters',
-        (h.behavior.filters?.filters()?.rules?.length || 0) + ' active rules',
-      ),
-      linkTo(
-        'analyze',
-        'metrics',
-        'Network measures',
-        '',
-      ),
-    );
-  } else if (tab === 'documents') {
-    body.append(heading('On this device'));
-    const list = el('div');
-    body.append(list);
-    library?.list().then((docs) => {
-      for (const item of docs)
-        list.append(
-          row(
-            item.name,
-            item.id === doc?.id ? 'Open' : item.saved.nodes + ' nodes',
-            workspaceAction(() => library.open(item.id)),
-          ),
-        );
-    });
-    const nameField = el('input', null, 'field');
-    nameField.value = name;
-    nameField.setAttribute('aria-label', 'Workspace name');
-    body.append(
-      heading('Name'),
-      nameField,
-      actions(
-        button(
-          'Rename',
-          workspaceAction(
-            () => library.rename(nameField.value),
-            'Renamed workspace',
-          ),
-        ),
-        button(
-          'Duplicate',
-          workspaceAction(
-            () => library.duplicate(),
-            'Created independent copy',
-          ),
-        ),
-        button('New…', newDialog),
-        button('Save', workspaceAction(() => library.save(), 'Saved workspace')),
-      ),
-      heading('Portable workspace'),
-      actions(
-        button('Download', download),
-        button('Open file…', pickWorkspace),
-      ),
-    );
+  if (tab === 'contents' || tab === 'documents') {
+    renderHome(body);
   } else if (tab === 'import') {
     body.append(
       actions(
         button('Import node & edge tables…', () =>
-          tables(dialog('Import tables'), createFromGraph),
+          openTableImport(),
         ),
         button('Generate network…', () =>
-          generator(dialog('Generate network'), createFromGraph),
+          openGenerator(),
         ),
       ),
       heading('Network file'),
@@ -674,7 +591,8 @@ function workspaceView(body, tab) {
     };
     const l = el('label');
     l.append(check, document.createTextNode(' Retain a local recovery draft'));
-    body.append(fold('Recovery settings', l), fold('Diagnostics', ...diagnosticsView(controls,h)));
+    body.append(fold('Recovery settings', l));
+    if(!library?.empty())body.append(fold('Diagnostics', ...diagnosticsView(controls,h)));
   }
 }
 function newDialog() {
@@ -682,42 +600,31 @@ function newDialog() {
     name = el('input', null, 'field');
   name.value = 'Untitled workspace';
   name.setAttribute('aria-label', 'New workspace name');
-  const direction = el('select', null, 'field');
-  for (const label of ['Undirected', 'Directed'])
-    direction.append(el('option', label));
-  direction.setAttribute('aria-label', 'Network direction');
-  body.append(
-    name,
-    direction,
-    actions(
-      button(
-        'Create empty network',
-        workspaceAction(async () => {
-          newDirected = direction.value === 'Directed';
-          await library.newDocument(name.value);
-          close();
-          show('workspace', 'contents');
-        }, 'Created workspace'),
-      ),
-    ),
-  );
+  body.append(name,actions(button('Create workspace',workspaceAction(async()=>{
+    await library.newDocument(name.value);close();show('workspace','contents');
+  },'Created workspace'))));
   name.select();
 }
-let newDirected = false,
-  pendingGraph = null;
+
+function openTableImport() {
+  tables(dialog('Import tables'),createFromGraph,library.empty()?'Import network':'Import as new workspace');
+}
+function openGenerator() {
+  generator(dialog('Generate network'),createFromGraph,library.empty()?'Generate network':'Create workspace');
+}
 async function createFromGraph(name, graph) {
   transition = true;
   clearTimeout(draftTimer);
-  pendingGraph = graph;
+
   try {
-    await library.newDocument(name);
+    await library.addGraph(name,graph);
     close();
     show('workspace', 'contents');
     stats();
-    notice('Created ' + name);
+    notice('Opened ' + library.current().name);
   } finally {
     transition = false;
-    pendingGraph = null;
+
   }
 }
 const download = run(async () => {
@@ -958,7 +865,7 @@ async function start() {
       group = meta.group;
       if (nav.size) $('nav').append(el('hr', null, 'navgroup'));
     }
-    const b = button('', () => show(key), '');
+    const b = button('', () => show(key,key === 'workspace' ? 'contents' : undefined), '');
     const shortName = {workspace:'Home', data:'Data', explore:'Inspector', analyze:'Analyze', style:'Mapping', motion:'Layout', scene:'Scene', output:'Export'}[key];
     b.title = meta.name;
     b.setAttribute('aria-label', meta.name);
@@ -966,15 +873,28 @@ async function start() {
     nav.set(key, b);
     $('nav').append(b);
   }
+  const welcome=el('section',null,'workspace-empty');
+  welcome.append(el('h2','Add a network'),
+    button('Open network…',openNetwork,'home-primary'),
+    button('Import tables…',openTableImport,'home-secondary'),
+    button('Generate…',openGenerator,'home-secondary'));
+  $('canvas-area').append(welcome);
   library = createLibrary({
     h,
     arrangement: arrangeSnapshot,
     arrange: restore,
-    blank: async () => {
-      await h.replaceNetwork(pendingGraph || (await emptyGraph(newDirected)), {
+    showEmpty:empty => {
+      $('studio').toggleAttribute('data-empty',empty);
+      $('graph').inert=empty;
+      $('arrangements').disabled=empty;
+      for(const [key,b] of nav)if(key!=='workspace')b.disabled=empty;
+      if(empty)h.stopLayout();
+    },
+    installGraph: async graph => {
+      await h.replaceNetwork(graph, {
         keepCamera: false,
       });
-      if (pendingGraph) {
+      if (graph) {
         h.labels({ source: null });
         h.nodeMapper.channel('color').constant('#82c5cf').done();
         h.nodeMapper.channel('size').constant(8).done();
@@ -986,7 +906,8 @@ async function start() {
         panels: [{ key: 'workspace', tab: 'contents', dock: 'right' }],
       });
     },
-    onName: (name) => {
+    onName: (name,kind) => {
+      const chip=$('document');chip.firstElementChild.replaceWith(workspaceGlyph(kind));
       $('document').title = 'Workspaces · ' + name;
       $('document').setAttribute('aria-label', 'Manage workspaces · ' + name);
       $('docname').textContent = name;
@@ -1001,7 +922,8 @@ async function start() {
   await library.init();
   const route = new URLSearchParams(location.search);
   const tool = route.get('tool');
-  if (Object.hasOwn(specs, tool)) show(tool, route.get('tab'));
+  if (tool === 'home') show('workspace',route.get('tab'));
+  else if (Object.hasOwn(specs, tool)) show(tool, route.get('tab'));
   stats();
   repaintDoc();
   $('document').onclick = workspaceMenu;
@@ -1019,7 +941,7 @@ async function start() {
       editTools?.(controls.get('inspector.edit',false));
       const explore = panels.get('explore');
       if (explore && ['inspect','select'].includes(explore.tab)) paint(explore, explore.tab);
-      if (panels.get('workspace')?.tab === 'contents') repaintDoc();
+
     }
   });
   h.on('network:replaced', () => {

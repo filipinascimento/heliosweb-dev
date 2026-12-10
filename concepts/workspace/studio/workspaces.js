@@ -1,32 +1,79 @@
 // A workspace record owns its graph, visualization and layout of the tool panels.
 // Explicit saves and recovery drafts have distinct keys. Graph bytes stay in IndexedDB.
+const summaryKey = 'summaries';
+function metadata(record) {
+  const light = (snap) => snap && { modified: snap.modified, nodes: snap.nodes, edges: snap.edges };
+  return {
+    id: record.id,
+    name: record.name,
+    icon: record.icon || (record.name === 'Research topics' ? 'topics' : 'network'),
+    saved: light(record.saved),
+    draft: light(record.draft),
+  };
+}
 const db = new Promise((resolve, reject) => {
-  const r = indexedDB.open('helios-workspace-studio-v1', 1);
-  r.onupgradeneeded = () =>
-    r.result.createObjectStore('documents', { keyPath: 'id' });
-  r.onsuccess = () => resolve(r.result);
+  const r = indexedDB.open('helios-workspace-studio-v1', 2);
+  r.onupgradeneeded = (event) => {
+    const docs =
+      event.oldVersion === 0
+        ? r.result.createObjectStore('documents', { keyPath: 'id' })
+        : r.transaction.objectStore('documents');
+    const summaries = r.result.createObjectStore(summaryKey, { keyPath: 'id' });
+    const cursor = docs.openCursor();
+    cursor.onsuccess = () => {
+      const entry = cursor.result;
+      if (entry) {
+        summaries.put(metadata(entry.value));
+        entry.continue();
+      }
+    };
+  };
+  r.onsuccess = () => {
+    r.result.onversionchange = () => r.result.close();
+    resolve(r.result);
+  };
+  r.onblocked = () => window.dispatchEvent(new Event('studio:storage-upgrade-blocked'));
   r.onerror = () => reject(r.error);
 });
-async function access(mode, operation) {
+async function access(stores, mode, operation) {
   const database = await db;
   return new Promise((resolve, reject) => {
-    const tx = database.transaction('documents', mode);
-    const request = operation(tx.objectStore('documents'));
+    const tx = database.transaction(stores, mode);
+    const request = operation(tx);
     tx.oncomplete = () => resolve(request.result);
-    tx.onabort = tx.onerror = () => reject(tx.error || request.error);
+    tx.onabort = tx.onerror = () => reject(tx.error);
   });
 }
-const put = (record) => access('readwrite', (s) => s.put(record));
-const get = (id) => access('readonly', (s) => s.get(id));
-const all = () => access('readonly', (s) => s.getAll());
+const put = (record) =>
+  access(['documents', summaryKey], 'readwrite', (tx) => {
+    tx.objectStore(summaryKey).put(metadata(record));
+    return tx.objectStore('documents').put(record);
+  });
+const get = (id) => access('documents', 'readonly', (tx) => tx.objectStore('documents').get(id));
+const all = () => access(summaryKey, 'readonly', (tx) => tx.objectStore(summaryKey).getAll());
 const dataKey = 'helios-studio.active.v1';
-export function createLibrary({ h, arrangement, arrange, blank, onName }) {
-  let current = null;
+export function createLibrary({ h, arrangement, arrange, installGraph, showEmpty, onName }) {
+  let current = null,
+    empty = false;
+  function setEmpty(value) {
+    empty = value;
+    showEmpty(value);
+  }
+
   async function capture() {
+    if (empty)
+      return {
+        empty: true,
+        graph: null,
+        view: null,
+        nodes: 0,
+        edges: 0,
+        arrangement: arrangement(),
+        modified: Date.now(),
+      };
+
     const view = await h.serializeVisualizationStateAsync();
-    const graph = await (
-      await h.saveNetwork('bxnet', { output: 'blob' })
-    ).arrayBuffer();
+    const graph = await (await h.saveNetwork('bxnet', { output: 'blob' })).arrayBuffer();
     return {
       view,
       graph,
@@ -37,21 +84,29 @@ export function createLibrary({ h, arrangement, arrange, blank, onName }) {
     };
   }
   async function apply(snapshot) {
+    if (snapshot.empty) {
+      setEmpty(true);
+      arrange(snapshot.arrangement);
+      return;
+    }
+
     await h.loadNetwork(snapshot.graph, {
       format: 'bxnet',
       restoreVisualizationState: false,
     });
     await h.restoreVisualizationState(snapshot.view);
+    setEmpty(false);
     arrange(snapshot.arrangement);
   }
   function adopt(record) {
     current = record;
     localStorage.setItem(dataKey, record.id);
-    onName(record.name);
+    onName(record.name, metadata(record).icon);
   }
-  async function create(name, snapshot) {
+  async function create(name, snapshot, id = crypto.randomUUID(), icon = 'network') {
     const rec = {
-      id: crypto.randomUUID(),
+      id,
+      icon,
       name,
       saved: snapshot,
       draft: null,
@@ -72,8 +127,13 @@ export function createLibrary({ h, arrangement, arrange, blank, onName }) {
     const rec = await get(id);
     if (!rec) throw Error('Workspace could not be found');
     await draft();
-    await apply(rec.draft || rec.saved);
-    adopt(rec);
+    try {
+      await apply(rec.draft || rec.saved);
+      adopt(rec);
+    } catch (error) {
+      if (current?.draft) await apply(current.draft);
+      throw error;
+    }
   }
   async function save() {
     const snapshot = await capture();
@@ -82,45 +142,46 @@ export function createLibrary({ h, arrangement, arrange, blank, onName }) {
     current.draft = null;
     await put(current);
   }
-  async function pack() {
-    const s = await capture();
+  async function pack(id = current.id) {
+    const doc = id === current.id ? current : await get(id);
+    if (!doc) throw Error('Workspace could not be found');
+    const s = id === current.id ? await capture() : doc.draft || doc.saved;
     const { graph, ...state } = s;
     const meta = new TextEncoder().encode(
       JSON.stringify({
         format: 'helios-workspace',
         version: 1,
-        name: current.name,
+        name: doc.name,
+        icon: doc.icon || 'network',
         ...state,
       }),
     );
     const prefix = new DataView(new ArrayBuffer(4));
     prefix.setUint32(0, meta.length, true);
-    return new Blob([prefix, meta, graph], {
+    return new Blob(graph ? [prefix, meta, graph] : [prefix, meta], {
       type: 'application/octet-stream',
     });
   }
   async function unpack(file) {
     if (file.size < 5) throw Error('Choose a Helios workspace file');
-    const size = new DataView(await file.slice(0, 4).arrayBuffer()).getUint32(
-      0,
-      true,
-    );
-    if (!size || size > file.size - 5) throw Error('Invalid workspace header');
-    const { format, version, name, ...state } = JSON.parse(
+    const size = new DataView(await file.slice(0, 4).arrayBuffer()).getUint32(0, true);
+    if (!size || size > file.size - 4) throw Error('Invalid workspace header');
+    const { format, version, name, icon, ...state } = JSON.parse(
       await file.slice(4, 4 + size).text(),
     );
     if (
       format !== 'helios-workspace' ||
       version !== 1 ||
-      !state.view ||
+      (!state.empty && !state.view) ||
       !state.arrangement
     )
       throw Error('Unsupported workspace document');
-    state.graph = await file.slice(4 + size).arrayBuffer();
+    state.graph = state.empty ? null : await file.slice(4 + size).arrayBuffer();
+    if (!state.empty && !state.graph.byteLength) throw Error('Missing workspace graph');
     await draft();
     try {
       await apply(state);
-      await create(String(name || 'Imported workspace'), state);
+      await create(String(name || 'Imported workspace'), state, crypto.randomUUID(), icon);
     } catch (error) {
       if (current?.draft) await apply(current.draft);
       throw error;
@@ -142,27 +203,82 @@ export function createLibrary({ h, arrangement, arrange, blank, onName }) {
       if (rec) {
         await apply(rec.draft || rec.saved);
         adopt(rec);
-      } else await create('Research topics', await capture());
+      } else await create('Research topics', await capture(), crypto.randomUUID(), 'topics');
     }),
     list: all,
     current: () => current,
+    empty: () => empty,
     open: serial(open),
     save: serial(save),
     draft: serial(draft),
-    rename: serial(async (name) => {
+    rename: serial(async (name, id = current.id) => {
       if (!name.trim()) throw Error('Enter a workspace name');
-      current.name = name.trim();
-      await put(current);
-      onName(current.name);
+      const record = id === current.id ? current : await get(id);
+      if (!record) throw Error('Workspace could not be found');
+      record.name = name.trim();
+      await put(record);
+      if (id === current.id) onName(record.name, metadata(record).icon);
     }),
-    duplicate: serial(async () => {
+    duplicate: serial(async (id = current.id) => {
+      if (id !== current.id) await open(id);
       await draft();
-      await create(current.name + ' copy', current.draft);
+      await create(current.name + ' copy', current.draft, crypto.randomUUID(), current.icon);
+    }),
+    openExample: serial(async (example, make) => {
+      if (await get(example.id)) {
+        await open(example.id);
+        return;
+      }
+      await draft();
+      try {
+        const { network, configure } = await make(example);
+        await installGraph(network);
+        setEmpty(false);
+        configure(h);
+        await create(example.name, await capture(), example.id, example.icon);
+      } catch (error) {
+        if (current?.draft) await apply(current.draft);
+        throw error;
+      }
     }),
     newDocument: serial(async (name) => {
       await draft();
-      await blank();
-      await create(name.trim() || 'Untitled workspace', await capture());
+      const initial = {
+        focus: 'workspace',
+        panels: [{ key: 'workspace', tab: 'contents', dock: 'right' }],
+      };
+      try {
+        setEmpty(true);
+        arrange(initial);
+        await create(name.trim() || 'Untitled workspace', await capture());
+      } catch (error) {
+        if (current?.draft) await apply(current.draft);
+        throw error;
+      }
+    }),
+    addGraph: serial(async (name, network) => {
+      const intoBlank = empty;
+      await draft();
+      try {
+        await installGraph(network);
+        setEmpty(false);
+        if (intoBlank) await save();
+        else await create(name, await capture());
+      } catch (error) {
+        if (current?.draft) await apply(current.draft);
+        throw error;
+      }
+    }),
+    loadFile: serial(async (file, format) => {
+      await draft();
+      try {
+        await h.loadNetwork(file, { format });
+        setEmpty(false);
+        await save();
+      } catch (error) {
+        if (current?.draft) await apply(current.draft);
+        throw error;
+      }
     }),
     revert: serial(async () => {
       await apply(current.saved);

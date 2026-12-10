@@ -1,22 +1,47 @@
 import { el, button } from './catalog.js';
 
-const paths = {
-  Pointer: 'M5 3l14 11-7-1-3 7z', 'Move nodes':'M4 9a3 3 0 1 0 6 0 3 3 0 0 0-6 0m6-3 5-2 5 6-4 8-8-3',
-  Lasso: 'M6 16C0 10 5 3 13 4c12 0 10 14 0 14-8 0-6-6-3-4s1 6-3 7',
-  Rectangle: 'M3 6h18v13H3z', 'Add node':'M4 9a5 5 0 1 0 10 0 5 5 0 0 0-10 0m11 8h7m-3.5-3.5v7',
-  'Add edge':'M5 16 15 5m-11 13a2 2 0 1 0 0-4 2 2 0 0 0 0 4m12-11a2 2 0 1 0 0-4 2 2 0 0 0 0 4m-1 10h7m-3.5-3.5v7',
-  'Delete selection':'M5 6h14M8 6l1 14h6l1-14M10 3h4',
-  'Fit network':'M3 9V4h5m8 0h5v5m0 7v5h-5M8 21H3v-5', 'Pause layout':'M8 5v14m8-14v14',
-  'Run layout':'M7 4l13 8-13 8z', 'Zoom in':'M4 12h16m-8-8v16', 'Zoom out':'M4 12h16',
+// The editing glyphs match the Helios Web canvas toolbar.
+const icons = {
+  'delete-selection': '<path d="M4 6h16M9 6V3h6v3M6 6l1 15h10l1-15M10 10v7m4-7v7"/>',
+  lasso: '<path d="M8 16c-3-1-5-3-5-6 0-4 4-6 9-6s9 3 9 7-4 7-10 7c-3 0-5-1-5-3 0-1 1-2 2-2 3 0 3 4 2 6l-2 3"/>',
+  rectangle: '<rect x="3.5" y="5" width="17" height="14" rx="1" stroke-dasharray="3 3"/>',
+  'move-nodes': `<circle cx="6.75" cy="10" r="2.75" stroke="currentColor" stroke-width="1.6"/>
+  <path stroke="none" fill="currentColor" d="
+    M9.24 6.85 A1.25 1.25 0 0 1 8.26 4.55
+    C10.56 3.57 15.3 2.4 16.8 4.4 L19.2 7.6
+    C20.8 9.7 21.7 11.9 21.8 14.1 Q21.8 14.7 21.4 15.1
+    L17.9 18.6 Q17.4 19.1 16.7 19
+    C15.6 18.9 14.5 18.7 13.2 18.2 C11 17.3 8 16.9 5.17 15.99
+    A1.35 1.35 0 0 1 5.81 13.37 C8.5 14 12 14.6 13.9 14.78
+    Q15.3 14.9 15.45 13.85 C14.7 12.6 15 10.6 16.75 9.85
+    L15.3 7.9 C14.3 6.5 12.9 5.5 11.4 6 Z"/>
+  <path stroke="currentColor" stroke-width="1.5" stroke-linecap="round" d="M22.6 16.3 18.9 20"/>`,
+  pointer: '<path d="m5 3 14 10-7 1-3 7Z"/>',
+};
+
+function editIcon(kind, deleting = false) {
+  const element = kind === 'node'
+    ? '<circle cx="9" cy="9.5" r="5.75"/>'
+    : '<path d="M7 13.5l5.5-6.2"/><circle cx="14" cy="5.5" r="2.5"/>' +
+      '<circle cx="5.5" cy="15.3" r="2.5" fill="none"/>';
+  // Both tools share a lower-right badge anchor, including during Shift-delete.
+  const badge = deleting ? '<path d="M14.5 18h7"/>' : '<path d="M14.5 18h7M18 14.5v7"/>';
+  return element + badge;
+}
+
+const toolIcons = {
+  Pointer:icons.pointer, 'Move nodes':icons['move-nodes'], Lasso:icons.lasso, Rectangle:icons.rectangle,
+  'Add node':editIcon('node'), 'Add edge':editIcon('edge'), 'Delete selection':icons['delete-selection'],
+  'Fit network':'<path d="M3 9V4h5m8 0h5v5m0 7v5h-5M8 21H3v-5"/>',
+  'Pause layout':'<path d="M8 5v14m8-14v14" stroke-width="3"/>',
+  'Run layout':'<path d="M7 4l13 8-13 8z"/>',
+  'Zoom in':'<path d="M4 12h16m-8-8v16"/>', 'Zoom out':'<path d="M4 12h16"/>',
 };
 function glyph(name) {
   const svg = document.createElementNS('http://www.w3.org/2000/svg','svg');
   svg.setAttribute('viewBox','0 0 24 24');
   svg.setAttribute('aria-hidden','true');
-  const path = document.createElementNS(svg.namespaceURI,'path');
-  path.setAttribute('d',paths[name]);
-  if (name === 'Rectangle') path.setAttribute('stroke-dasharray','3 2');
-  svg.append(path);
+  svg.innerHTML = toolIcons[name];
   return svg;
 }
 export function mountCanvasTools(h, show) {
@@ -30,9 +55,8 @@ export function mountCanvasTools(h, show) {
   corner.target = '_blank';
   corner.rel = 'noopener';
   corner.title = 'Helios Web';
-  const mark = el('img');
-  mark.src = '/docs/assets/helios-mark.svg';
-  mark.alt = 'Helios Web';
+  corner.setAttribute('aria-label','Helios Web');
+  const mark = el('span',null,'mono-mark');
   corner.append(mark);
   actions.append(edit);
   root.append(actions,corner,camera);

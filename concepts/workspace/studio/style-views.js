@@ -1,3 +1,5 @@
+import { lightDirection } from './light-direction.js';
+import { palettePicker } from './palette-picker.js';
 import { mappingBoard } from './mapping-board.js';
 import { colormaps } from '/docs/assets/vendor/helios/helios-web.es.js';
 
@@ -29,11 +31,11 @@ const values = {
 const collection = Object.entries(colormaps).flatMap(([family, maps]) =>
   Object.entries(maps).map(([key, desc]) => ({
     key,
-    label: family + ' · ' + key.replace(/^(interpolate|scheme|CET_|cmasher_)/, ''),
+    family,
+    label: key.replace(/^(interpolate|scheme|CET_|cmasher_)/, ''),
     desc,
   })),
 );
-const opts = (xs) => xs.map(({ key, label }) => [key, label]);
 const presets = ['Stable', 'Balanced', 'Responsive'];
 const topicColors = ['#ef8fa7', '#ffaf64', '#bb9af7', '#69cdb6', '#78afff'];
 
@@ -56,33 +58,6 @@ function rows(ui, prefix) {
   };
 }
 
-function swatches(colors, discrete) {
-  const strip = document.createElement('div');
-  strip.className = 'swatch-strip';
-  strip.setAttribute('aria-hidden', 'true');
-  const css = colors.map((color) =>
-    typeof color === 'string'
-      ? color
-      : 'rgba(' +
-        color
-          .slice(0, 3)
-          .map((n) => Math.round(n * 255))
-          .join(',') +
-        ',' +
-        (color[3] ?? 1) +
-        ')',
-  );
-  const stops = discrete
-    ? css.flatMap((color, i) => [
-        color + ' ' + (100 * i) / colors.length + '%',
-        color + ' ' + (100 * (i + 1)) / colors.length + '%',
-      ])
-    : css;
-  strip.style.background = 'linear-gradient(90deg,' + stops.join(',') + ')';
-  strip.style.height = '7px';
-  strip.style.borderRadius = '3px';
-  return strip;
-}
 const divergingPresets = new Set([
   'interpolateBrBG',
   'interpolatePRGn',
@@ -125,38 +100,11 @@ function palette(ui, prefix, categorical, currentColors, { diverging = false, de
       : diverging
         ? 'interpolateRdBu'
         : 'interpolateViridis');
-  const key = prefix + '.palette';
-  const root = document.createElement('div');
-  function renderPreview() {
-    const saved = ui.get(key, currentColors ? 'current' : initial);
-    const name = saved === 'current' || choices.some((p) => p.key === saved) ? saved : initial;
-    const map = choices.find((p) => p.key === name)?.desc;
-    const colors = name === 'current' ? currentColors : map?.scheme(10);
-    root.replaceChildren(...(colors?.length ? [swatches(colors, categorical)] : []));
-  }
-  const options = opts(choices);
-  if (currentColors) options.unshift(['current', 'Workspace colors']);
-  const picker = ui.select(
-    key,
-    options,
-    currentColors ? 'current' : initial || choices[0].key,
-    renderPreview,
-  );
-  renderPreview();
-  const box = document.createElement('div');
-  box.append(ui.row('Palette', picker), root);
-  return box;
+  if (currentColors?.length) choices.unshift({key: 'current', label: 'Workspace colors', colors: currentColors});
+  return palettePicker(ui, prefix + '.palette', choices, currentColors?.length ? 'current' : initial, categorical);
 }
 function pair(ui, prefix, first, last) {
-  const box = document.createElement('span');
-  box.style.cssText =
-    'display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);gap:5px;align-items:center';
-  const low = ui.number(prefix + '.min', first),
-    high = ui.number(prefix + '.max', last);
-  low.setAttribute('aria-label', 'Minimum');
-  high.setAttribute('aria-label', 'Maximum');
-  box.append(low, '–', high);
-  return box;
+  return ui.interval(prefix, [first, last], { allowReverse: !prefix.endsWith('.domain'), step: 'any' });
 }
 
 function mapping(ui, h, tab) {
@@ -211,6 +159,10 @@ function mapping(ui, h, tab) {
         ? 'Layout'
         : 'Fixed value';
   }
+  let board;
+  function unassignedSource(key) {
+    return tab === 'labels' ? 'Label settings' : key === 'position' ? 'Layout' : 'Fixed value';
+  }
   function draw() {
     const openDetails = new Set(
       [...root.querySelectorAll('details[open] > summary')].map((el) => el.textContent),
@@ -246,9 +198,17 @@ function mapping(ui, h, tab) {
     }
     const source = ui.get(id + '.source', initialSource);
     const r = rows(ui, id);
-    const board = mappingBoard({
+    board ??= mappingBoard({
       channels: channels[tab],
+      readView: (key, initial) => ui.get(prefix + '.board.' + key, initial),
+      saveView: (key, value) => ui.set(prefix + '.board.' + key, value),
       attributes: names,
+      fieldKind: (name) => {
+        const info = getInfo(name);
+        if (info?.dimension > 1) return '⟨⟩';
+        if (info?.type === 6 || info?.type === 11) return '▦';
+        return numeric(info?.type) ? '#' : 'Aa';
+      },
       selected: channel,
       sourceFor: (key) => ui.get(prefix + '.' + key + '.source', defaultSource(key)),
       choose(key) {
@@ -256,10 +216,12 @@ function mapping(ui, h, tab) {
         draw();
       },
       canConnect: (key, attr) => !!types(key, attr).length,
-      connect(key, attr) {
-        if (!types(key, attr).length) return;
+      connect(key, attr, original) {
+        if (attr !== null && !types(key, attr).length) return;
+        if (original && key !== original)
+          ui.set(prefix + '.' + original + '.source', unassignedSource(original));
         ui.set(prefix + '.channel', key);
-        ui.set(prefix + '.' + key + '.source', attr);
+        ui.set(prefix + '.' + key + '.source', attr ?? unassignedSource(key));
         draw();
       },
     });
@@ -481,7 +443,11 @@ function mapping(ui, h, tab) {
           r.x('Source', 'customSource', spec.meta?.source || ''),
         ),
       );
-    root.replaceChildren(board, ui.group(channels[tab][channel], ...controls));
+    if (names.includes(source)) controls.push(ui.action('Disconnect', () => board.disconnectSelected()));
+    const editor = ui.group(channels[tab][channel], ...controls);
+    if (root.firstElementChild === board) root.lastElementChild.replaceWith(editor);
+    else root.replaceChildren(board, editor);
+    board.updateSelection(channel);
     for (const summary of root.querySelectorAll('details > summary'))
       if (openDetails.has(summary.textContent)) summary.parentElement.open = true;
   }
@@ -493,14 +459,14 @@ function nodeScale(ui) {
   const r = rows(ui, 'style.nodes.scale');
   return ui.group(
     'Node scale',
-    r.n('Size', 'size', 1),
-    r.n('Opacity', 'opacity', 1),
+    r.n('Size', 'size', 1, { sliderMin: 0, sliderMax: 5, step: 0.05 }),
+    r.n('Opacity', 'opacity', 1, { sliderMin: 0, sliderMax: 2, step: 0.05 }),
     ui.more(
       'Outline & base values',
-      r.n('Outline scale', 'outline', 1),
-      r.n('Base size', 'baseSize', 0),
-      r.n('Base opacity', 'baseOpacity', 0),
-      r.n('Base outline', 'baseOutline', 0),
+      r.n('Outline scale', 'outline', 1, { sliderMin: 0, sliderMax: 4, step: 0.05 }),
+      r.n('Base size', 'baseSize', 0, { sliderMin: 0, sliderMax: 10, step: 0.1 }),
+      r.n('Base opacity', 'baseOpacity', 0, { sliderMin: 0, sliderMax: 1, step: 0.01 }),
+      r.n('Base outline', 'baseOutline', 0, { sliderMin: 0, sliderMax: 5, step: 0.05 }),
     ),
   );
 }
@@ -518,12 +484,12 @@ function edgeGeometry(ui) {
     ui.more(
       'Arrowheads & stroke',
       r.s('Arrowhead', 'head', ['Triangle', 'Diamond', 'Bar'], 'Triangle'),
-      r.n('Arrowhead scale', 'headScale', 1),
-      r.n('Width scale', 'width', 1),
-      r.n('Opacity scale', 'opacity', 1),
-      r.n('Base width', 'baseWidth', 0),
-      r.n('Base opacity', 'baseOpacity', 0),
-      r.n('Endpoint trim', 'trim', 1),
+      r.n('Arrowhead scale', 'headScale', 1, { sliderMin: 0, sliderMax: 5, step: 0.05 }),
+      r.n('Width scale', 'width', 1, { sliderMin: 0, sliderMax: 5, step: 0.05 }),
+      r.n('Opacity scale', 'opacity', 1, { sliderMin: 0, sliderMax: 2, step: 0.05 }),
+      r.n('Base width', 'baseWidth', 0, { sliderMin: 0, sliderMax: 5, step: 0.05 }),
+      r.n('Base opacity', 'baseOpacity', 0, { sliderMin: 0, sliderMax: 1, step: 0.01 }),
+      r.n('Endpoint trim', 'trim', 1, { sliderMin: 0, sliderMax: 2, step: 0.01 }),
     ),
   );
 }
@@ -538,23 +504,23 @@ function labelAppearance(ui, h) {
       ['Auto', 'Node ID', ...fields(h, 'nodes')],
       fields(h, 'nodes').includes('Topic') ? 'Topic' : 'Auto',
     ),
-    r.n('Font scale', 'scale', 1),
+    r.n('Font scale', 'scale', 1, { sliderMin: 0.1, sliderMax: 4, step: 0.05 }),
     ui.more(
       'Typography & placement',
       r.x('Font family', 'family', 'system-ui'),
       r.c('Text color', 'fill', '#ffffff'),
-      r.n('Text alpha', 'alpha', 1),
+      r.n('Text alpha', 'alpha', 1, { sliderMin: 0, sliderMax: 1, step: 0.01 }),
       r.c('Outline color', 'outline', '#101319'),
-      r.n('Outline alpha', 'outlineAlpha', 1),
-      r.n('Outline width', 'width', 1),
-      r.n('Offset', 'offset', 3),
-      r.n('Maximum characters', 'chars', 50),
+      r.n('Outline alpha', 'outlineAlpha', 1, { sliderMin: 0, sliderMax: 1, step: 0.01 }),
+      r.n('Outline width', 'width', 1, { sliderMin: 0, sliderMax: 5, step: 0.05 }),
+      r.n('Offset', 'offset', 3, { sliderMin: 0, sliderMax: 25, step: 0.1 }),
+      r.n('Maximum characters', 'chars', 50, { sliderMin: 1, sliderMax: 120, step: 1 }),
       r.n('Maximum lines', 'lines', 2),
     ),
     ui.more(
       'Visibility budget',
-      r.n('Maximum labels', 'budget', 5),
-      r.n('Minimum screen radius', 'radius', 0),
+      r.n('Maximum labels', 'budget', 5, { sliderMin: 0, sliderMax: 100, step: 1 }),
+      r.n('Minimum screen radius', 'radius', 0, { sliderMin: 0, sliderMax: 100, step: 0.1 }),
       r.s('Stability', 'stability', presets, 'Balanced'),
       r.s('Responsiveness', 'responsiveness', presets, 'Balanced'),
     ),
@@ -609,10 +575,10 @@ function density(ui, h) {
           if (value === against) ui.set('style.density.against', 'None');
           draw();
         }),
-        r.n('Bandwidth', 'bandwidth', cfg.bandwidth),
+        r.n('Bandwidth', 'bandwidth', cfg.bandwidth, { sliderMin: 0.05, sliderMax: 100, step: 0.05 }),
         ...(against !== 'None' && mode === 'Log ratio'
           ? []
-          : [r.n('Weight', 'weight', cfg.weightScale)]),
+          : [r.n('Weight', 'weight', cfg.weightScale, { sliderMin: 1, sliderMax: 1000, step: 1 })]),
         palette(ui, 'style.density', false, null, {
           diverging,
           defaultMap: diverging ? cfg.divergingColormap : cfg.colormap,
@@ -653,10 +619,10 @@ function legends(ui) {
     ui.more(
       'Placement & text',
       r.t('Avoid docks', 'dock', true),
-      r.n('Scale', 'scale', 1),
-      r.n('Bar height', 'height', 100),
-      r.n('Maximum characters', 'chars', 30),
-      r.n('Maximum rows', 'rows', 12),
+      r.n('Scale', 'scale', 1, { sliderMin: 0.1, sliderMax: 4, step: 0.05 }),
+      r.n('Bar height', 'height', 100, { sliderMin: 20, sliderMax: 300, step: 1 }),
+      r.n('Maximum characters', 'chars', 30, { sliderMin: 1, sliderMax: 120, step: 1 }),
+      r.n('Maximum rows', 'rows', 12, { sliderMin: 1, sliderMax: 30, step: 1 }),
     ),
   );
 }
@@ -674,7 +640,7 @@ export function sceneView(tab, ui) {
       ui.group(
         'Rendering',
         r.s('Supersampling', 'samples', ['Off', 'Auto', '2×'], 'Auto'),
-        r.n('Semantic zoom exponent', 'zoom', 1),
+        r.n('Semantic zoom exponent', 'zoom', 1, { sliderMin: 0, sliderMax: 2, step: 0.01 }),
         r.t('Blend nodes', 'blendNodes', false),
         r.t('Edge depth write', 'depth', false),
         r.t('Clamp edge widths', 'clamp', true),
@@ -685,10 +651,10 @@ export function sceneView(tab, ui) {
         r.t('Adaptive edges', 'adaptive', true),
         ui.more(
           'Timing & interaction',
-          r.n('Slow frame threshold (ms)', 'slow', 30),
-          r.n('Averaging frames', 'frames', 8),
-          r.n('Probe interval (ms)', 'probe', 1000),
-          r.n('Interaction hold (ms)', 'hold', 200),
+          r.n('Slow frame threshold (ms)', 'slow', 30, { sliderMin: 4, sliderMax: 100, step: 1 }),
+          r.n('Averaging frames', 'frames', 8, { sliderMin: 1, sliderMax: 60, step: 1 }),
+          r.n('Probe interval (ms)', 'probe', 1000, { sliderMin: 100, sliderMax: 10000, step: 50 }),
+          r.n('Interaction hold (ms)', 'hold', 200, { sliderMin: 0, sliderMax: 1000, step: 10 }),
           r.t('Fast during camera motion', 'fastCamera', true),
           r.t('Fast during layout', 'fastLayout', true),
         ),
@@ -724,36 +690,36 @@ export function sceneView(tab, ui) {
       'shading',
       'Shading',
       r.t('Directional light', 'lit', false),
-      r.x('Light direction', 'direction', '0.58, 0.58, 0.58'),
+      lightDirection(ui),
       r.c('Light color', 'light', '#ffffff'),
-      r.n('Diffuse intensity', 'diffuse', 0.5),
+      r.n('Diffuse intensity', 'diffuse', 0.5, { sliderMin: 0, sliderMax: 2, step: 0.02 }),
       ui.more(
         'Material & targets',
         r.t('Shade nodes', 'shadeNodes', true),
         r.t('Shade edges', 'shadeEdges', true),
         r.c('Ambient top', 'top', '#ffffff'),
         r.c('Ambient bottom', 'bottom', '#687180'),
-        r.n('Ambient intensity', 'ambient', 0.5),
+        r.n('Ambient intensity', 'ambient', 0.5, { sliderMin: 0, sliderMax: 2, step: 0.02 }),
         r.c('Specular color', 'specColor', '#ffffff'),
-        r.n('Specular intensity', 'spec', 0.3),
-        r.n('Shininess', 'shininess', 32),
+        r.n('Specular intensity', 'spec', 0.3, { sliderMin: 0, sliderMax: 2, step: 0.02 }),
+        r.n('Shininess', 'shininess', 32, { sliderMin: 1, sliderMax: 128, step: 1 }),
       ),
     ),
     ui.part(
       'occlusion',
       'Ambient occlusion',
       r.t('Contact shadows', 'ao', false),
-      r.n('Strength', 'strength', 1.5),
-      r.n('Radius', 'radius', 50),
+      r.n('Strength', 'strength', 1.5, { sliderMin: 0, sliderMax: 5, step: 0.05 }),
+      r.n('Radius', 'radius', 50, { sliderMin: 0, sliderMax: 100, step: 0.1 }),
       ui.more(
         'Sampling & targets',
         r.s('Mode', 'aoMode', ['Fast SSAO', 'Smooth SSAO'], 'Fast SSAO'),
         r.s('Quality', 'quality', ['Low', 'Medium', 'High', 'Ultra'], 'Medium'),
         r.t('Include nodes', 'aoNodes', true),
         r.t('Include edges', 'aoEdges', true),
-        r.n('Bias', 'bias', 0.01),
-        r.n('Fast scale', 'fastScale', 1),
-        r.n('Fast shift', 'fastShift', 0),
+        r.n('Bias', 'bias', 0.01, { sliderMin: 0, sliderMax: 1, step: 0.01 }),
+        r.n('Fast scale', 'fastScale', 1, { sliderMin: 0, sliderMax: 4, step: 0.05 }),
+        r.n('Fast shift', 'fastShift', 0, { sliderMin: -1, sliderMax: 1, step: 0.02 }),
       ),
     ),
   ];
