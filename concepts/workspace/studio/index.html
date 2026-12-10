@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Helios · Workspace studio</title>
+    <link rel="icon" href="/docs/assets/helios-mark.svg" />
+    <link rel="stylesheet" href="./studio.css" />
+  </head>
+  <body>
+    <main id="studio">
+      <aside id="library">
+        <div class="brand">
+          <img src="/docs/assets/helios-mark.svg" alt="" />Helios
+          <button
+            id="fold"
+            title="Collapse navigation"
+            aria-label="Collapse navigation"
+          >
+            ‹
+          </button>
+        </div>
+        <button id="document" title="Manage workspaces">
+          <span class="doc-glyph"></span
+          ><span
+            ><small>Workspace</small><b id="docname">Research topics</b></span
+          ><i>⌄</i>
+        </button>
+        <nav id="nav" aria-label="Workspace tools"></nav>
+        <div id="context">
+          <span class="eyebrow">Network</span>
+          <div id="counts"></div>
+          <div id="selection-count"></div>
+        </div>
+        <button id="save" class="save">Save workspace</button>
+      </aside>
+      <div id="left" class="dock" aria-label="Left dock"></div>
+      <section id="canvas-area" aria-label="Network canvas">
+        <div id="graph"></div>
+        <button
+          id="reopen"
+          aria-label="Open workspace navigation"
+          title="Workspace navigation"
+        >
+          <img src="/docs/assets/helios-mark.svg" alt="" />
+        </button>
+      </section>
+      <div id="right" class="dock" aria-label="Right dock"></div>
+    </main>
+    <div id="floats"></div>
+    <dialog id="dialog">
+      <div class="dialog-title">
+        <h2></h2>
+        <button id="dismiss" aria-label="Close dialog">×</button>
+      </div>
+      <div id="dialog-body"></div>
+    </dialog>
+    <output id="notice" role="status">Opening workspace…</output>
+    <script type="module" src="./studio.js"></script>
+  </body>
+</html>

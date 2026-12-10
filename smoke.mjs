@@ -48,6 +48,20 @@ try {
   await page.goto(studies.href + '#embed');
   await page.waitForSelector('body[data-arrangement="embed"] helios-panel:visible');
   assert.equal(await page.locator('helios-panel').count(), 1);
+  await page.goto(new URL('/concepts/workspace/studio/?renderer=webgl', origin).href);
+  await page.waitForSelector('body[data-ready]');
+  assert.equal(await page.locator('.doc-title').textContent(), 'Research topics');
+  await page.locator('#nav').getByRole('button', { name: 'Appearance' }).click();
+  await page.getByRole('tab', { name: 'Edges', exact: true }).click();
+  await page.getByRole('button', { name: /Decoration/ }).click();
+  assert.equal(await page.getByLabel('Visual channel').inputValue(), 'decoration');
+  await page.locator('#document').click();
+  await page.getByRole('button', { name: 'Duplicate', exact: true }).click();
+  await page.waitForFunction(() => document.querySelector('#docname').textContent === 'Research topics copy');
+  await page.reload();
+  await page.waitForSelector('body[data-ready]');
+  assert.match(await page.locator('#counts').textContent(), /119 nodes/);
+  assert.equal(await page.locator('#docname').textContent(), 'Research topics copy');
   assert.deepEqual(errors, []);
   console.log(JSON.stringify({ renderer: status.renderer, nodes: status.nodeCount, edges: status.edgeCount }));
 } finally {
