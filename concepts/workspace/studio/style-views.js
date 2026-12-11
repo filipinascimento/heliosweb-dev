@@ -179,8 +179,7 @@ function mapping(ui, h, tab) {
     choose(key);
   }
   function showEditor(editor) {
-    if (root.firstElementChild === board) root.lastElementChild.replaceWith(editor);
-    else root.replaceChildren(board, editor);
+    root.replaceChildren(editor);
     board.updateSelection(ui.get(prefix + '.channel', 'color'), inspectedAttribute);
   }
   function attributeOptions(attr) {
@@ -492,7 +491,7 @@ function mapping(ui, h, tab) {
       if (openDetails.has(summary.textContent)) summary.parentElement.open = true;
   }
   draw();
-  return root;
+  return [board, root];
 }
 
 function nodeScale(ui) {
@@ -535,7 +534,7 @@ function edgeGeometry(ui) {
 }
 function labelAppearance(ui, h) {
   const r = rows(ui, 'style.labels.display');
-  const related = el('div');
+  const related = el('studio-columns');
   related.id = 'studio-label-settings';
   const modes = { Off: 'off', 'Auto labels': 'auto', 'Selected only': 'selected-only' };
   const currentMode = h.labels().mode;
@@ -578,7 +577,7 @@ function labelAppearance(ui, h) {
         r.s('Responsiveness', 'responsiveness', presets, 'Balanced'),
       ),
     );
-    related.append(appearance, mapping(ui, h, 'labels'));
+    related.append(appearance, ...mapping(ui, h, 'labels'));
   }
   sync(visibility.value);
   return ui.group('Label display', ui.row('Visibility', visibility), related);
@@ -605,7 +604,7 @@ function density(ui, h) {
     return info.dimension === 1 && [1, 2, 3, 4, 5, 9, 10].includes(info.type);
   });
   const choices = [...new Set(['Uniform', 'Degree', ...attributes])];
-  const root = el('div', null, 'dock-sections');
+  const root = el('studio-columns', null, 'dock-sections');
   function draw() {
     const against = ui.get('style.density.against', 'None');
     const mode = ui.get('style.density.mode', 'Difference');
@@ -689,7 +688,7 @@ function density(ui, h) {
 function legends(ui, h) {
   if (ui.parts.has('legends')) return ui.parts.get('legends');
   const r = rows(ui, 'style.legends');
-  const settings = el('div');
+  const settings = el('studio-columns');
   settings.classList.add('dock-sections');
   const channels = el('div');
   channels.append(
@@ -724,13 +723,13 @@ export function styleView(tab, ui, h) {
   if (tab === 'legends') return [legends(ui, h)];
   if (tab === 'density') return density(ui, h);
   if (tab === 'labels') return [labelAppearance(ui, h)];
-  return [mapping(ui, h, tab), tab === 'edges' ? edgeGeometry(ui) : nodeScale(ui)];
+  return [...mapping(ui, h, tab), tab === 'edges' ? edgeGeometry(ui) : nodeScale(ui)];
 }
 
 export function sceneView(tab, ui, h) {
   function effect(id, title, key, accessor, content) {
     if (ui.parts.has(id)) return ui.parts.get(id);
-    const body = document.createElement('div');
+    const body = document.createElement('studio-columns');
     body.className = 'effect-settings';
     body.id = 'scene-' + id + '-settings';
     const initial = h[accessor]();

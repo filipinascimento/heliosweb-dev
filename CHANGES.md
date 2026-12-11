@@ -17,3 +17,5 @@ Data → Network now holds the Editable network switch. It controls the canvas e
 Open network and Save network are available in the navigation rail. Search and Selected rows share a compact toolbar above each data table. Column headings stay in place while the table recycles rows, including when jumping to the end of a large network.
 
 Docked panels share their title row with tabs wherever space permits. Section headings and expandable options have distinct treatments. Title drags suppress text selection. Changing a tab keeps neighbouring panel headers anchored. The graph extends beneath partial docks and glass menus, and scrolling stays inside the active panel or list.
+
+In wide top and bottom docks, each settings column scrolls independently. A thin divider marks the boundary between columns.

@@ -1,3 +1,4 @@
+import { StudioColumns } from './column-layout.js';
 import { orbitAxisDirection } from './light-direction.js';
 
 // These views use graph behaviors for their data. All presentation belongs to Studio.
@@ -153,7 +154,7 @@ if (!customElements.get('studio-layout-monitor')) customElements.define('studio-
 
 function layoutEditor(ui, h) {
   const layout = h.behavior.layout;
-  const body = document.createElement('div');
+  const body = document.createElement('studio-columns');
   body.className = 'dock-sections';
   function render() {
     const descriptor = layout.descriptor();
@@ -221,7 +222,7 @@ function worldAxis(h, view) {
   return [0,1,2].map(i => view[0]*right[i] + view[1]*up[i] - view[2]*forward[i]);
 }
 
-class StudioCameraOptions extends HTMLElement {
+class StudioCameraOptions extends StudioColumns {
   configure(ui, h) {
     this.ui = ui;
     this.helios = h;
@@ -229,6 +230,7 @@ class StudioCameraOptions extends HTMLElement {
     return this;
   }
   connectedCallback() {
+    super.connectedCallback();
     const h = this.helios;
     this.render();
     // The panel can move between its owner and a detached dock without repainting.
@@ -254,6 +256,7 @@ class StudioCameraOptions extends HTMLElement {
     }, options);
   }
   disconnectedCallback() {
+    super.disconnectedCallback();
     this.events?.abort();
     clearTimeout(this.timer);
     this.timer = null;

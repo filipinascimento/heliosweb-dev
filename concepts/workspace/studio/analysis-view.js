@@ -382,7 +382,7 @@ export function analysisView(ui, h, weights, { signal } = {}) {
   configuration.append(ui.row('Method', select), body);
   const results = el('div', null, 'analysis-output');
   results.append(chart, recent);
-  const sections = el('div', null, 'dock-sections');
+  const sections = el('studio-columns', null, 'dock-sections');
   sections.append(configuration, results);
   return [sections];
 }

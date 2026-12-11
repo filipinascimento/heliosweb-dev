@@ -328,7 +328,7 @@ function ruleBuilder(ui, h, mode, scope, onApply) {
 }
 
 function filters(ui, h) {
-  const inner = el('div', null, 'dock-sections');
+  const inner = el('studio-columns', null, 'dock-sections');
   const scopeChoice = ui.segment('filter.scope', ['Nodes', 'Edges'], 'Nodes', draw);
   function draw(label = ui.get('filter.scope', 'Nodes')) {
     const scope = label === 'Nodes' ? 'node' : 'edge';

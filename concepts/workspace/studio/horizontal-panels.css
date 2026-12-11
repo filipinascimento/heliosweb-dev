@@ -13,21 +13,43 @@
   .module[data-key=data][data-tab=network] .toolbody,
   .module[data-key=workspace][data-tab=contents] .toolbody,
   .module[data-key=output][data-tab=figure] .toolbody {
+    --column-min:285px;
+  }
+  /* Keep switches and headings above an embedded group visible while its
+     columns use the remaining height. Tables keep their own virtual scroll. */
+  [data-columns] {
     display:grid;
-    grid-template-columns:repeat(auto-fit,minmax(275px,1fr));
-    gap:9px 20px;
-    align-items:start;
+    grid-auto-flow:column;
+    grid-auto-columns:minmax(0,1fr);
+    grid-template-rows:minmax(0,1fr);
+    flex:1 1 auto;
+    min-height:0;
+  }
+  .toolbody:has([data-columns]), .toolbody :is(section,div):has([data-columns]) {
+    display:flex;
+    flex-direction:column;
+    flex:1 1 auto;
+    min-height:0;
   }
   .dock-sections > *, .toolbody > * {min-width:0;}
   .dock-sections > .control-group, .toolbody > .control-group {border-bottom:0;}
-  .mapping-editor {display:contents;}
+
   .dock-sections > :only-child {max-width:38rem;}
   .figure-preview-column .figure-preview-image {width:100%;height:auto;max-height:210px;object-fit:contain;}
   .workspace-measures {margin-block:0;}
+  .dock-sections:has(> .analysis-output > .analysis-result:empty + .analysis-recent:empty) {--column-min:0px;}
   .analysis-output:has(.analysis-result:empty):has(.analysis-recent:empty) {display:none;}
   .dock-sections .analysis-result:not(:empty) {border-top:0;padding-top:0;}
   .module[data-key=explore][data-tab=inspect] .toolbody > .control-group,
   .module[data-key=data][data-tab=fields] .toolbody > .control-group > .control-row,
   .module[data-key=style] .toolbody > .control-group > .control-row,
   .module[data-key=filters] .toolbody > section > .choice-strip {max-width:36rem;}
+}
+
+.module-content:has([data-columns]) {
+  display:flex;
+  flex-direction:column;
+  flex:1 1 auto;
+  min-height:0;
+  scrollbar-gutter:auto;
 }

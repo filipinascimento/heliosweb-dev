@@ -383,7 +383,7 @@ function openPanel(key, tab) {
       header = el('div', null, 'module-head'),
       tabs = el('div', null, 'tabs'),
       content = el('div', null, 'module-content'),
-      body = el('div', null, 'toolbody');
+      body = el('studio-columns', null, 'toolbody');
     const saved = placements.get(key);
     p = { key, box, tabs, body, width: Math.max(240, Math.min(650, saved?.width || spec.width || 322)), pinned: false, tab: null };
     const pin = button('', () => { setPinned(p, !p.pinned); scheduleDraft(); }, 'pin');
@@ -670,7 +670,7 @@ function workspaceView(body, tab, signal) {
       notice, arrangements:arrangementsMenu, recovery:recoveryToggle, signal,
     });
   } else if (tab === 'import') {
-    const sections = el('div', null, 'dock-sections');
+    const sections = el('studio-columns', null, 'dock-sections');
     sections.append(
       controls.group('Network file',button('Open a network…', openNetwork),
         el('p', 'XNet, BXNet, ZXNet, GML or GT.', 'meta')),

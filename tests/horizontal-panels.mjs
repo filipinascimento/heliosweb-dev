@@ -37,6 +37,37 @@ try {
   await columns(canvas,shading,shadows);
   await scene.getByRole('switch',{name:'Enable shading'}).check();
   await columns(canvas,shading,shadows);
+  async function scrollColumn(group, siblings) {
+    const lane = await group.evaluateHandle(item => item.assignedSlot.parentElement);
+    const point = await lane.boundingBox();
+    const still = await Promise.all(siblings.map(item => item.boundingBox()));
+    const outer = scene.locator('.module-content');
+    const reveal = await outer.evaluate(el => el.scrollTop);
+    const before = await lane.evaluate(el => el.scrollTop);
+    await page.mouse.move(point.x + 12, point.y + point.height / 2);
+    await page.mouse.wheel(0, 340);
+    await page.waitForFunction(({el,before}) => el.scrollTop > before, {el:lane,before});
+    assert.deepEqual(await Promise.all(siblings.map(item => item.boundingBox())), still);
+    assert.equal(await outer.evaluate(el => el.scrollTop), reveal);
+    await lane.dispose();
+  }
+  await scrollColumn(shading,[canvas,shadows]);
+  await scene.getByRole('switch',{name:'Enable ambient occlusion'}).check();
+  await shadows.locator('summary').click();
+  await scrollColumn(shadows,[canvas,shading]);
+  const dividers = await groups.evaluateAll(items => items.map(item => {
+    const css = getComputedStyle(item.assignedSlot.parentElement);
+    return [css.borderInlineStartWidth, css.overscrollBehaviorY];
+  }));
+  assert.deepEqual(dividers,[['0px','contain'],['1px','contain'],['1px','contain']]);
+  // Three sections wrap into two scrollports when the row contracts.
+  await page.setViewportSize({width:850,height:850});
+  await page.waitForFunction(() => {
+    const groups = document.querySelectorAll('.module[data-key=scene] .toolbody > section');
+    return groups[0].assignedSlot === groups[2].assignedSlot
+      && groups[1].assignedSlot !== groups[0].assignedSlot;
+  });
+  await page.setViewportSize({width:1366,height:900});
   await place(scene,'Attach above graph');
   await columns(canvas,shading,shadows);
   await shading.getByRole('button',{name:'Open Shading as a separate panel'}).click();
@@ -51,6 +82,7 @@ try {
   const data = await open('data','Network data');
   await place(data,'Attach below graph');
   await page.setViewportSize({width:960,height:800});
+  await page.waitForFunction(() => !document.querySelector('.module[data-key=scene] .toolbody').hasAttribute('data-columns'));
   const first = await canvas.boundingBox(), second = await shading.boundingBox();
   assert.ok(second.y >= first.y+first.height-1 && Math.abs(first.x-second.x)<1);
   await page.setViewportSize({width:1366,height:900});
@@ -85,6 +117,7 @@ try {
   await columns(result.locator('.toolbody > section'),result.locator('.figure-preview-column'),result.locator('.toolbody > div').last());
   await result.locator('.figure-preview-image[src]').waitFor();
   await page.setViewportSize({width:390,height:844});
+  await page.waitForFunction(() => !document.querySelector('.module[data-key=output] .toolbody').hasAttribute('data-columns'));
   const form = await result.locator('.toolbody > section').boundingBox();
   const preview=await result.locator('.figure-preview-column').boundingBox();
   assert.ok(preview.y >= form.y+form.height-1);
