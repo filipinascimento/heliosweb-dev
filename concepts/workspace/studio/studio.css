@@ -665,7 +665,7 @@ hr.navgroup { border: 0; border-top: 1px solid var(--rule); margin: 4px 8px; }
 .module[data-key] .toolbody > [data-section]:only-child { padding-top:2px; }
 .module:is([data-key=camera],[data-key=legends],[data-key=filters],[data-key=shading],[data-key=occlusion]) .toolbody > [data-section] > h3:first-child { display:none; }
 .control-row { display:grid; grid-template-columns:minmax(90px, .88fr) minmax(0, 1.3fr); align-items:center; column-gap:8px; min-height:28px; }
-.control-row > span:first-child { color:#c5cfcf; font-weight:440; }
+.control-row > span:first-child { text-align:end; color:#c5cfcf; font-weight:440; }
 .toolbody :is(select,input[type=text],input[type=number],input[type=search],textarea) {
   font:inherit; width:100%; padding:3px 6px; border-radius:4px; border:1px solid #3b494b; background:#13191c; color:#eaf0ef; min-height:24px;
 }

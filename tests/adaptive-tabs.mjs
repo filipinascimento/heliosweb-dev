@@ -120,8 +120,13 @@ try {
   assert.ok(await nested.isVisible());
   const openBox=await disclosure.boundingBox();
   assert.equal(openBox.x,disclosureBox.x);
+  const nestedBox=await nested.boundingBox();
+  assert.ok(nestedBox.x >= openBox.x + 6, 'Nested heading is inset under its parent');
   await nested.click();
   assert.ok(await extension.getByRole('spinbutton',{name:'Minimum'}).isVisible());
+  const caption=extension.locator('.control-row > span').filter({hasText:/^Minimum$/});
+  assert.ok((await caption.boundingBox()).x >= nestedBox.x + 6, 'Nested controls have a second inset');
+  assert.equal(await caption.evaluate(el=>getComputedStyle(el).textAlign),'end');
   await disclosure.click();
   assert.ok(await disclosure.evaluate(summary=>!summary.parentElement.open
     && summary.parentElement.getBoundingClientRect().height<=summary.getBoundingClientRect().height+1));
