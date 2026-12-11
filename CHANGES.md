@@ -4,7 +4,7 @@
 
 The navigation has scroll hints. In a short window the rail shows a chevron on its bottom edge when tools are hidden below, and one on its top edge after scrolling. On a phone the strip of tools shows them at its left and right ends. Pressing a hint pages through the navigation.
 
-Docking a dragged panel takes a small push. Once its left, right or top edge is pushed 12 px past the frame, that dock is offered, wherever the header was grabbed. Before, the pointer itself had to come within 80 px of the window edge, long after the panel had stopped against it. A panel can still float flush with the frame, and docking below still uses the pointer near the bottom edge.
+Docking a dragged panel takes a push against the frame, wherever the header was grabbed. Once its left or right edge is pushed 12 px past the frame, that dock is offered. Before, the pointer itself had to come within 80 px of the window edge, long after the panel had stopped against it. The docks above and below take a firmer push of 24 px past where the panel stops, or the pointer reaching the window edge. Before, they were offered as soon as the pointer came within 48 px of the top or 58 px of the bottom, before the panel touched the edge. A panel can float flush with any edge.
 
 Touch layouts are more compact. Buttons, tabs, rows and sliders are 36 px tall and text fields 34 px, where they were 44 and 40. The bottom navigation is 46 px. Both control sizes are set once in `instruments.css`, as `--touch-target` and `--touch-field`. The page also sets `text-size-adjust: 100%`, so iOS Safari keeps the authored text sizes in landscape.
 

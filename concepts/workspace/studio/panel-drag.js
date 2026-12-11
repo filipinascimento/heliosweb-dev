@@ -1,6 +1,9 @@
 import { desktopLayout } from './workspace-layout.js';
-// Pushing a dragged panel this far past the frame docks it on that side.
-const pushToDock = 12;
+// Pushing a dragged panel this far past where it stops docks it on that side. The docks
+// above and below take a firmer push than the side docks.
+const pushToDock = { left: 12, right: 12, top: 24, bottom: 24 };
+// In full screen the pointer cannot leave the window. Reaching its edge is then the push.
+const edgeReach = 4;
 // The preview uses the same dock and insertion point as the eventual drop.
 export function enablePanelDragging(panel, header, { place, commit, focus, rowBounds }) {
   header.title = 'Drag to dock or float';
@@ -46,23 +49,24 @@ export function enablePanelDragging(panel, header, { place, commit, focus, rowBo
       target = null,
       before = null;
     // The frame is the window edge, and on the left the edge of the graph beside the
-    // navigation. A panel is often taller than the space below it, so its bottom edge passes
-    // the window without being pushed. Docking below still needs the pointer near that edge.
+    // navigation. A panel is often taller than the space below it, so going down it stops
+    // only when its header reaches the bottom edge. A push below is measured from there.
     // An edge that already lay outside counts only once it is pushed further out.
-    const outside = { left: Infinity, right: Infinity, top: Infinity };
+    const outside = { left: Infinity, right: Infinity, top: Infinity, bottom: Infinity };
     function pushedSide(x, y) {
       const left = x - offset.x;
       const past = {
         left: screen.left - left,
         right: left + panel.box.offsetWidth - innerWidth,
         top: offset.y - y,
+        bottom: y - offset.y - (innerHeight - header.offsetHeight),
       };
       let side = null,
-        deepest = pushToDock;
+        beyond = 0;
       for (const name in past) {
         outside[name] = Math.min(outside[name], Math.max(0, past[name]));
-        const push = past[name] - outside[name];
-        if (push >= deepest) [side, deepest] = [name, push];
+        const over = past[name] - outside[name] - pushToDock[name];
+        if (over >= beyond) [side, beyond] = [name, over];
       }
       return side;
     }
@@ -98,9 +102,9 @@ export function enablePanelDragging(panel, header, { place, commit, focus, rowBo
       const pushed = pushedSide(x, y);
       const side =
         hit?.side ??
-        (y >= innerHeight - 58
+        (y >= innerHeight - edgeReach
           ? 'bottom'
-          : y <= 48 ? 'top'
+          : y <= edgeReach ? 'top'
           : x < screen.left + 80
             ? 'left'
             : x > screen.right - 80

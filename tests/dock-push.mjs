@@ -1,4 +1,4 @@
-// A dragged panel docks once it is pushed a little past the frame, wherever its header was grabbed.
+// A dragged panel docks once it is pushed past where it stops, wherever its header was grabbed.
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
 import { resolve } from 'node:path';
@@ -45,7 +45,7 @@ try {
     await page.mouse.move(700, 300, { steps: 4 });
     assert.deepEqual(await guide(), floating);
     const frame = await box.boundingBox();
-    return { x: 700 - frame.x, width: frame.width };
+    return { x: 700 - frame.x, y: 300 - frame.y, width: frame.width };
   }
 
   // Right edge. Held near its left end, the panel meets the frame with the pointer far inside.
@@ -94,15 +94,27 @@ try {
   assert.equal(await box.getAttribute('data-dock'), 'left');
   assert.equal((await edges()).left, graph.x);
 
-  // The top docks as the panel reaches it. A panel is often taller than the space below it,
-  // so its bottom edge passing the window is not a push. Docking below needs the pointer there.
+  // Above and below take a firmer push. A panel resting against the top edge still floats.
+  // Held by its title, it docks above once the pointer reaches the edge of the window.
   grip = await lift(48);
-  await page.mouse.move(700, 20, { steps: 4 });
-  assert.deepEqual(await guide(), docking('top', 'Dock above'));
-  await page.mouse.move(700, 600, { steps: 4 });
-  assert.ok((await edges()).bottom > 900 + 12);
+  await page.mouse.move(700, grip.y - 8, { steps: 4 });
   assert.deepEqual(await guide(), floating);
-  await page.mouse.move(700, 860, { steps: 4 });
+  assert.equal((await edges()).top, 0);
+  await page.mouse.move(700, 2, { steps: 2 });
+  assert.deepEqual(await guide(), docking('top', 'Dock above'));
+
+  // A panel is often taller than the space below it, so going down it stops only when its
+  // header reaches the bottom edge. Hanging below the window is not a push.
+  await page.mouse.move(700, 600, { steps: 4 });
+  assert.ok((await edges()).bottom > 900 + 24);
+  assert.deepEqual(await guide(), floating);
+  const header = await box.locator('.module-head').boundingBox();
+  const stops = 900 - header.height + grip.y;
+  assert.ok(stops + 30 < 900 - 10, 'The pointer stays clear of the window edge');
+  await page.mouse.move(700, stops + 16, { steps: 4 });
+  assert.deepEqual(await guide(), floating);
+  assert.ok(Math.abs((await edges()).top - (900 - header.height)) <= 1);
+  await page.mouse.move(700, stops + 30, { steps: 2 });
   assert.deepEqual(await guide(), docking('bottom', 'Dock below'));
   await page.keyboard.press('Escape');
   await page.mouse.up();
@@ -110,7 +122,7 @@ try {
 
   assert.deepEqual(errors, []);
   console.log(
-    engine + ': a panel pushed past the left, right or top frame docks there; flush floats and the bottom edge are unchanged.',
+    engine + ': a panel pushed past the frame docks there, with a firmer push above and below; a panel can float flush with any edge.',
   );
 } finally {
   await browser.close();

@@ -39,12 +39,13 @@ try {
   await nav('explore');
   await place('explore', 'Attach right');
   await nav('data');
-  // Enter the top row by drag, preserving the two side docks.
+  // Enter the top row by drag, preserving the two side docks. Docking above takes a firm
+  // push, so the pointer goes to the edge of the window.
   const title = await panel('data').locator('h1').boundingBox();
   await page.mouse.move(title.x + 12, title.y + 7);
   await page.mouse.down();
   await page.mouse.move(700, 340, { steps: 5 });
-  await page.mouse.move(720, 8, { steps: 5 });
+  await page.mouse.move(720, 2, { steps: 5 });
   await page.locator('.dock-preview:not([hidden])').waitFor();
   await page.mouse.up();
   assert.equal(await panel('data').getAttribute('data-dock'), 'top');
