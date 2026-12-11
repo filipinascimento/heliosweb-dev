@@ -24,10 +24,17 @@ try {
   }
   async function close(panel) { await panel.getByRole('button',{name:/^Close /}).click(); }
   async function columns(...items) {
-    const bounds = await Promise.all(items.map(item=>item.boundingBox()));
-    for(let i=1;i<bounds.length;i++) {
-      assert.ok(Math.abs(bounds[0].y - bounds[i].y) <= 10, 'Sections must start in the same row');
-      assert.ok(bounds[i].x >= bounds[i-1].x+bounds[i-1].width-1, 'Independent section must have its own column');
+    // Docking and resizing schedule the column assignment on a rendering frame.
+    // Read all the boxes in one pass once the sections occupy their columns.
+    const handles = await Promise.all(items.map(item => item.elementHandle()));
+    try {
+      await page.waitForFunction(elements => {
+        const bounds = elements.map(el => el.getBoundingClientRect());
+        return bounds.every((box,i) => box.width > 0 && Math.abs(box.top-bounds[0].top) <= 10
+          && (i === 0 || box.left >= bounds[i-1].right-1));
+      },handles,{timeout:8000});
+    } finally {
+      await Promise.all(handles.map(handle => handle.dispose()));
     }
   }
   const scene = await open('scene','Scene & effects');
