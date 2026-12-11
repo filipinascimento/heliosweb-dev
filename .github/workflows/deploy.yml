@@ -101,6 +101,7 @@ jobs:
           node tests/dock-geometry.mjs http://127.0.0.1:8719 ./helios-web
           node tests/dock-stability.mjs http://127.0.0.1:8719 ./helios-web
           node tests/dock-push.mjs http://127.0.0.1:8719 ./helios-web
+          node tests/float-fit.mjs http://127.0.0.1:8719 ./helios-web
           node tests/mapping-layers.mjs http://127.0.0.1:8719 ./helios-web
           node tests/data-table.mjs http://127.0.0.1:8719 ./helios-web
           node tests/workspace-navigation.mjs http://127.0.0.1:8719 ./helios-web

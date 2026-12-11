@@ -621,7 +621,12 @@ hr.navgroup { border: 0; border-top: 1px solid var(--rule); margin: 4px 8px; }
   #notice { top:auto; bottom:5px; }
 }
 .sheet-size { display:none; }
-@media(min-width:801px) and (min-height:501px), (min-width:1001px) { #floats { display:contents; } }
+@media(min-width:801px) and (min-height:501px), (min-width:1001px) {
+  #floats { display:contents; }
+  /* A floating panel ends above the bottom edge of the window, and its content scrolls.
+     It keeps its size while it is dragged. */
+  .floating:not(.moving) { max-height:min(75dvh, calc(100dvh - var(--float-top, 0px) - 8px)); }
+}
 @media(max-width:800px), (max-width:1000px) and (max-height:500px) {
   #floats { order:1; }
   #floats > .floating { position:static; border-radius:0; max-width:100%; }

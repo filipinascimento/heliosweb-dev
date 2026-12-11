@@ -65,17 +65,23 @@ try {
   assert.equal(await box.getAttribute('data-dock'), 'float');
   assert.equal((await edges()).right, 1440);
 
-  // An edge that starts outside the frame docks only once it is pushed further out.
-  await page.setViewportSize({ width: 1300, height: 900 });
-  assert.ok((await edges()).right > 1300 + 12);
+  // A narrower window caps the width of a docked panel. Lifted, the panel is wider again, so
+  // its right edge starts outside the frame. That is not a push until it is pushed further.
+  await page.setViewportSize({ width: 1100, height: 900 });
+  // The floating panel follows the window in.
+  await page.waitForFunction((panel) => panel.getBoundingClientRect().right <= innerWidth, await box.elementHandle());
+  assert.equal((await edges()).right, 1100);
+  grip = await lift(48);
+  await page.mouse.move(1100 - (grip.width - grip.x) + 16, 300, { steps: 4 });
+  await page.mouse.up();
+  assert.equal(await box.getAttribute('data-dock'), 'right');
   const head = await box.locator('.module-head').boundingBox();
+  assert.ok(head.width < grip.width - 24, 'The docked panel is narrower than the floating one');
   await page.mouse.move(head.x + 48, head.y + 14);
   await page.mouse.down();
   await page.mouse.move(head.x + 48, head.y + 60, { steps: 4 });
   assert.deepEqual(await guide(), floating);
-  await page.mouse.move(head.x + 28, head.y + 60, { steps: 2 });
-  assert.deepEqual(await guide(), floating);
-  await page.mouse.move(head.x + 44, head.y + 60, { steps: 2 });
+  await page.mouse.move(head.x + 64, head.y + 60, { steps: 2 });
   assert.deepEqual(await guide(), docking('right', 'Dock right'));
   await page.mouse.up();
   assert.equal(await box.getAttribute('data-dock'), 'right');

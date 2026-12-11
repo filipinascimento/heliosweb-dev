@@ -274,21 +274,24 @@ function place(p, dock, x, y) {
   p.box.style.width = p.width + 'px';
   p.x = x;
   p.y = y;
-  p.box.style.left =
-    p.dock === 'float'
-      ? Math.max(
-          0,
-          Math.min(
-            innerWidth - Math.min(p.width, innerWidth),
-            x ?? innerWidth * 0.3,
-          ),
-        ) + 'px'
-      : '';
-  p.box.style.top =
-    p.dock === 'float'
-      ? Math.max(0, Math.min(innerHeight - 80, y ?? 80)) + 'px'
-      : '';
+  if (p.dock === 'float') fitFloat(p);
+  else for (const property of ['left', 'top', '--float-top']) p.box.style.removeProperty(property);
 }
+// A floating panel keeps at least this much of itself inside the window.
+const floatMinHeight = 160;
+// Show a floating panel at its chosen position, or as near to it as the window allows. The
+// position itself is kept, so the panel returns there when the window grows again.
+function fitFloat(p) {
+  const left = Math.max(0, Math.min(innerWidth - Math.min(p.width, innerWidth), p.x ?? innerWidth * 0.3));
+  const top = Math.max(0, Math.min(innerHeight - floatMinHeight - 8, p.y ?? 80));
+  p.box.style.left = left + 'px';
+  p.box.style.top = top + 'px';
+  // The style sheet ends the panel above the bottom edge, where its content scrolls.
+  p.box.style.setProperty('--float-top', top + 'px');
+}
+addEventListener('resize', () => {
+  for (const p of panels.values()) if (p.dock === 'float') fitFloat(p);
+});
 function refreshOwner(key) {
   const part = sectionOf(key);
   const owner = panels.get(part.owner);

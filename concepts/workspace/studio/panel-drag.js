@@ -172,8 +172,8 @@ export function enablePanelDragging(panel, header, { place, commit, focus, rowBo
           place(panel, target.side);
           before?.before(panel.box);
         } else {
-          panel.x = panel.box.offsetLeft;
-          panel.y = panel.box.offsetTop;
+          // Placing the panel again fits it to the window where it was dropped.
+          place(panel, 'float', panel.box.offsetLeft, panel.box.offsetTop);
         }
         commit(panel);
       }
