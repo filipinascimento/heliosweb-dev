@@ -73,9 +73,14 @@ class LayoutMonitor extends HTMLElement {
     this.reheat.classList.add('simulation-button');
     this.run.classList.add('simulation-button');
     this.state = textNode('span', '', 'simulation-state');
+    // Both lines use the columns of a setting row: the state and the name stand with the
+    // labels, the buttons and the reading with the controls.
+    const buttons = document.createElement('div');
+    buttons.className = 'simulation-buttons';
+    buttons.append(this.run, this.reheat);
     const commands = document.createElement('div');
-    commands.className = 'simulation-controls';
-    commands.append(this.state, this.run, this.reheat);
+    commands.className = 'simulation-controls control-row';
+    commands.append(this.state, buttons);
     this.append(commands);
     if (this.temperature) {
       const chart = document.createElementNS('http://www.w3.org/2000/svg','svg');
@@ -89,9 +94,12 @@ class LayoutMonitor extends HTMLElement {
       this.dot.setAttribute('r','1.7');
       chart.append(this.trace,this.dot);
       this.reading = textNode('output', '');
+      const meter = document.createElement('div');
+      meter.className = 'value-control';
+      meter.append(chart, this.reading);
       const target = document.createElement('div');
-      target.className = 'temperature-readout';
-      target.append(textNode('span','Temperature'), chart, this.reading);
+      target.className = 'temperature-readout control-row';
+      target.append(textNode('span','Temperature'), meter);
       this.append(target);
     }
     return this;

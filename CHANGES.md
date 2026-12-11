@@ -2,6 +2,8 @@
 
 ## Studio workspace prototype
 
+In the Layout panel, the state of a running layout and its temperature use the two columns of a setting row. Running, Idle or Paused and the name Temperature stand with the labels. The pause and reheat buttons start where the controls start. The temperature trace spans the width of a slider and its reading stands under the number fields. Before, the state and the name sat at the left edge of the panel and the trace kept a width of 140 px, so the two lines came apart from the settings in a wide panel.
+
 A table fills the height its panel has, so only the table scrolls. A floating panel that is made shorter takes the height from its table, and a taller one gives it to the table. Every region that scrolls inside a panel shows the same arrows as the panel: a table, a list of attributes or visuals, a palette list. The arrow up of a table lies under its column headings. The list of workspaces scrolls under its heading and shows the arrow too. Dialogs do not have arrows yet.
 
 A setting that differs from its default carries a small filled circle after its label, in the space before the control, as in the Helios Web app. A label keeps its lines when the circle appears. Pressing the circle restores the default. The default of a setting is the value it was first shown with in the workspace. This is a first version: number, colour and text fields, menus, switches and choice strips have marks. Ranges with two ends, the mapper and whole sections do not yet. The marks are meant to hold keyframes later.
