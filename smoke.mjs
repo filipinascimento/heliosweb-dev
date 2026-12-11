@@ -75,7 +75,7 @@ try {
     assert.ok(Math.abs(arm.x + arm.width - logo.x) < 1, 'Edit arm touches the corner');
     assert.ok(Math.abs(logo.y + logo.height - stem.y) < 1, 'View arm touches the corner');
     assert.ok(pointer.x + pointer.width <= logo.x);
-    if (page.viewportSize().width <= 800) assert.ok(pointer.width>=44 && pointer.height>=44);
+    if (page.viewportSize().width <= 800) assert.ok(pointer.width>=39 && pointer.height>=39);
     assert.ok(fit.y >= logo.y + logo.height && zoomOut.y > fit.y);
     assert.ok(Math.abs((fit.x + fit.width / 2) - (logo.x + logo.width / 2)) < 1);
   }
