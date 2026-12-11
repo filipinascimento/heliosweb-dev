@@ -85,6 +85,33 @@ try {
     'The panel returns to its place',
   );
 
+  // The corner grip sets the width and height. A shorter panel scrolls its content, a taller
+  // one stops above the bottom edge, and pressing the grip twice returns the height to what
+  // the content needs.
+  const grip = box.locator('.float-resize');
+  const close = (a, b) => Math.abs(a - b) <= 1;
+  const size = async (dx, dy) => {
+    const corner = await grip.boundingBox();
+    const from = { x: corner.x + corner.width / 2, y: corner.y + corner.height / 2 };
+    await page.mouse.move(from.x, from.y);
+    await page.mouse.down();
+    // The pointer stays inside the window, where every browser reports it.
+    await page.mouse.move(from.x + dx, Math.min(899, from.y + dy), { steps: 4 });
+    await page.mouse.up();
+    return read();
+  };
+  const smaller = await size(-60, -150);
+  assert.ok(close(smaller.height, whole.height - 150), 'The grip sets the height');
+  assert.ok(close(smaller.right - smaller.left, whole.right - whole.left - 60), 'The grip sets the width');
+  assert.ok(near(smaller.left, whole.left) && near(smaller.top, whole.top));
+  assert.ok(smaller.range > 100, 'A shorter panel scrolls its content');
+  const tall = await size(60, 900);
+  assert.ok(close(tall.bottom, 900 - gap), 'A taller panel stops above the bottom edge');
+  assert.ok(close(tall.right - tall.left, whole.right - whole.left));
+  assert.equal(tall.range, 0);
+  await grip.dblclick();
+  await until((now) => close(now.height, whole.height), 'The panel returns to the height of its content');
+
   // It keeps its size while it is dragged, even past the bottom edge. Dropped with only its
   // header in view, it moves up and scrolls.
   await grab();

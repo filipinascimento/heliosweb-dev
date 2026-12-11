@@ -581,11 +581,6 @@ hr.navgroup { border: 0; border-top: 1px solid var(--rule); margin: 4px 8px; }
   .dock { z-index:3; align-self:start; width:max-content; max-width:42%; max-height:100%;
     margin:0; padding:0; gap:0; background:transparent; pointer-events:none; }
   .dock > .module { flex:0 1 auto; min-height:0; pointer-events:auto; }
-  /* Panels stacked at a side each take the height they need, and the column scrolls as one.
-     A panel alone in its column fits it and scrolls its own content under its header. */
-  :is(#left,#right) { scrollbar-width:none; }
-  :is(#left,#right) > .module:not(:only-child) { flex:none; }
-  :is(#left,#right) > .module:not(:only-child) .module-content { overscroll-behavior:auto; }
   .dock .module-content { min-height:0; }
   .module-head,.module .tabs { flex-shrink:0; }
   :is(#left,#right) { grid-row:2/3; }
@@ -631,6 +626,11 @@ hr.navgroup { border: 0; border-top: 1px solid var(--rule); margin: 4px 8px; }
   /* A floating panel ends above the bottom edge of the window, and its content scrolls.
      It keeps its size while it is dragged. */
   .floating:not(.moving) { max-height:min(75dvh, calc(100dvh - var(--float-top, 0px) - 8px)); }
+  /* A height chosen with the corner grip replaces the usual limit, up to the bottom edge. */
+  .floating[data-sized] { height:var(--float-height); }
+  .floating[data-sized]:not(.moving) { max-height:calc(100dvh - var(--float-top, 0px) - 8px); }
+  .floating[data-sized] .module-content { max-height:none; flex:1 1 auto; }
+  .floating > .float-resize { display:grid; }
 }
 @media(max-width:800px), (max-width:1000px) and (max-height:500px) {
   #floats { order:1; }
@@ -803,3 +803,7 @@ studio-map-board { display:block; }
 .dock-mark[data-side=top] { left:calc(50% + var(--graph-left) / 2); top:10px; transform:translateX(-50%); }
 .dock-mark[data-side=top]::before { border-top-width:4px; }
 [data-side=top] .dock-diagram::after { inset:2px 2px 10px; }
+.float-resize { display:none; position:absolute; right:0; bottom:0; z-index:4; box-sizing:border-box;
+  width:18px; height:18px; padding:3px; place-items:end; cursor:nwse-resize; touch-action:none; color:#8ea3b3; }
+.float-resize svg { width:10px; height:10px; fill:none; stroke:currentColor; stroke-width:1.4; stroke-linecap:round; }
+.float-resize:hover, .resizing > .float-resize { color:var(--cyan, #7de6dc); }

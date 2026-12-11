@@ -11,6 +11,7 @@ import { icon, tabIcon, el, button, fold } from './catalog.js';
 import { createControls } from './controls.js';
 import { diagnosticsView } from './view-views.js';
 import { enablePanelDragging } from './panel-drag.js';
+import { enableFloatResizing } from './float-resize.js';
 import { mountDockResizers, horizontalDock, dockLimits } from './dock-resize.js';
 import { mountPhoneSheet } from './phone-sheet.js';
 import { mountScrollHints } from './scroll-hints.js';
@@ -210,7 +211,7 @@ function adopted(record) {
 function panelState(p) {
   return {
     key: p.key, tab: p.tab, dock: p.dock, pinned: p.pinned, width: p.width,
-    x: p.x, y: p.y,
+    x: p.x, y: p.y, height: p.height,
   };
 }
 function arrangeSnapshot() {
@@ -285,7 +286,10 @@ function place(p, dock, x, y) {
   p.x = x;
   p.y = y;
   if (p.dock === 'float') fitFloat(p);
-  else for (const property of ['left', 'top', '--float-top']) p.box.style.removeProperty(property);
+  else {
+    for (const property of ['left', 'top', '--float-top', '--float-height']) p.box.style.removeProperty(property);
+    p.box.removeAttribute('data-sized');
+  }
   refreshColumnHints();
 }
 // A floating panel keeps at least this much of itself inside the window.
@@ -299,6 +303,10 @@ function fitFloat(p) {
   p.box.style.top = top + 'px';
   // The style sheet ends the panel above the bottom edge, where its content scrolls.
   p.box.style.setProperty('--float-top', top + 'px');
+  // A height chosen with the corner grip. Without one the panel is as tall as its content.
+  p.box.toggleAttribute('data-sized', p.height > 0);
+  if (p.height > 0) p.box.style.setProperty('--float-height', p.height + 'px');
+  else p.box.style.removeProperty('--float-height');
 }
 addEventListener('resize', () => {
   for (const p of panels.values()) if (p.dock === 'float') fitFloat(p);
@@ -412,7 +420,7 @@ function openPanel(key, tab) {
       content = el('div', null, 'module-content'),
       body = el('studio-columns', null, 'toolbody');
     const saved = placements.get(key);
-    p = { key, box, tabs, body, width: Math.max(240, Math.min(650, saved?.width || spec.width || 322)), pinned: false, tab: null };
+    p = { key, box, tabs, body, width: Math.max(240, Math.min(650, saved?.width || spec.width || 322)), height: saved?.height > 0 ? saved.height : null, pinned: false, tab: null };
     const pin = button('', () => { setPinned(p, !p.pinned); scheduleDraft(); }, 'pin');
     pin.append(icon('pin'));
     pin.setAttribute('aria-label', 'Keep ' + spec.name + ' open');
@@ -459,6 +467,14 @@ function openPanel(key, tab) {
     identity.title = header.title;
     header.removeAttribute('title');
     box.append(header, content);
+    enableFloatResizing(p, {
+      limits: (frame) => ({
+        width: [240, Math.min(650, innerWidth - frame.left)],
+        height: [floatMinHeight, innerHeight - frame.top - 8],
+      }),
+      apply: (sized) => { sized.box.style.width = sized.width + 'px'; fitFloat(sized); },
+      commit: scheduleDraft,
+    });
     tabs.hidden = Object.keys(spec.tabs).length < 2;
     place(p, saved?.dock || 'right', saved?.x, saved?.y);
     for (const [id, label] of Object.entries(spec.tabs)) {

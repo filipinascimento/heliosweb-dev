@@ -45,17 +45,23 @@ try {
   const compact = await inspector.boundingBox();
   assert.equal(bottom.x + bottom.width,1220);
   assert.ok(Math.abs(bottom.y + bottom.height - 550) < 1,'Bottom panel meets the window edge');
-  assert.ok(compact.height < naturalHeight && Math.abs(compact.y + compact.height - bottom.y) < 1,
-    'Inspector itself shrinks to the remaining height above the priority row');
-  const heading = inspector.locator('.module-head');
-  const fixedHeading = await heading.boundingBox();
+  // The panel keeps its full height above the priority row, and its column scrolls there.
+  assert.ok(Math.abs(compact.height - naturalHeight) < 1,'Inspector keeps the height it needs');
+  const dock = page.locator('#right');
+  const frame = await dock.boundingBox();
+  assert.ok(Math.abs(frame.y + frame.height - bottom.y) < 1,'The column ends at the priority row');
   const controls = inspector.locator('.module-content');
-  await controls.evaluate(node => { node.scrollTop = node.scrollHeight; });
-  assert.ok(await controls.evaluate(node => node.scrollTop > 0));
+  assert.equal(await controls.evaluate(node => node.scrollHeight - node.clientHeight),0,'The panel does not scroll on its own');
+  const reach = await dock.evaluate(node => node.scrollHeight - node.clientHeight);
+  assert.ok(Math.abs(reach - (naturalHeight - frame.height)) < 1,'The column scrolls by what does not fit');
+  await controls.hover();
+  await page.mouse.wheel(0,reach + 200);
+  await page.waitForFunction(reach => document.getElementById('right').scrollTop >= reach - 1,reach);
   const lastControl = await controls.locator('input:visible, button:visible, select:visible').last().boundingBox();
-  assert.ok(lastControl.y >= fixedHeading.y + fixedHeading.height && lastControl.y + lastControl.height <= bottom.y);
-  assert.deepEqual(await heading.boundingBox(),fixedHeading);
-  assert.equal(await page.locator('#right').evaluate(node => node.scrollTop),0);
+  assert.ok(lastControl.y + lastControl.height <= bottom.y,'The last control is reached above the row');
+  assert.ok(Math.abs((await inspector.boundingBox()).y - (compact.y - reach)) < 1,'The header moves with the column');
+  assert.equal(await page.evaluate(() => window.scrollY),0);
+  await dock.evaluate(node => { node.scrollTop = 0; });
   await page.setViewportSize({width:1300,height:880});
   await settled();
   assert.equal((await inspector.boundingBox()).height,naturalHeight);

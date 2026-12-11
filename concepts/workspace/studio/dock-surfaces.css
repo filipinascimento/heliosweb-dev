@@ -76,8 +76,12 @@ html, body, #studio {
   #studio :is(.dock, #floats) { z-index: 2; background: transparent; }
 }
 @media (min-width:801px) and (min-height:501px), (min-width:1001px) {
+  /* A panel docked at a side takes the height it needs, and the column scrolls as one, as
+     the docks of the Helios Web app do. */
+  :is(#left, #right) { scrollbar-width:none; }
   :is(#left, #right) > .module {
-    flex:0 1 auto;
+    flex:none;
     min-height:86px;
   }
+  :is(#left, #right) > .module .module-content { overscroll-behavior:auto; }
 }
