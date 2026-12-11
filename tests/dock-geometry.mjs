@@ -54,6 +54,8 @@ try {
   const title = await table.locator('h1').boundingBox();
   await page.mouse.move(title.x+10,title.y+8);
   await page.mouse.down();
+  await page.mouse.move(title.x+14,title.y+8,{steps:4});
+  assert.equal(await page.evaluate(()=>getSelection().toString()),'');
   await page.mouse.move(620,320,{steps:5});
   assert.equal(await table.getAttribute('data-dock'),'float');
   await page.mouse.move(620,810,{steps:5});
@@ -62,6 +64,7 @@ try {
   assert.equal(preview.x,surface.x);
   assert.equal(preview.width,surface.width);
   await page.mouse.up();
+  assert.equal(await page.evaluate(()=>getSelection().toString()),'');
   assert.equal(await geometry(),Math.round(before)-16);
 
   // Dropping another panel into the bottom row shares the full available width.

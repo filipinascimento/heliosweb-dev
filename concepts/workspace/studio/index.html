@@ -37,7 +37,18 @@
           <header><h2 id="workspaces-heading">Workspaces</h2><button type="button" aria-label="Close workspaces" id="close-workspaces">×</button></header>
           <div id="workspace-list"></div>
         </section>
-        <nav id="nav" aria-label="Workspace tools"></nav>
+        <nav id="nav" aria-label="Workspace tools">
+          <div id="panel-links"></div>
+          <hr class="navgroup" />
+          <button id="open-network" type="button" aria-label="Open network" title="Open network">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9V5h7l2 2h8v3M3 11h19l-3 9H3z"/></svg>
+            <span class="nav-short">Open network</span><span class="nav-long">Open network</span>
+          </button>
+          <button id="save-network" type="button" aria-label="Save network" title="Save network">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5"/></svg>
+            <span class="nav-short">Save network</span><span class="nav-long">Save network</span>
+          </button>
+        </nav>
         <button id="arrangements" class="rail-layout" aria-label="Arrange workspace" title="Arrange workspace">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4h18v16H3zM9 4v16m5-7h7"/></svg><span>Arrange</span>
         </button>

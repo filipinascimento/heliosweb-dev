@@ -188,17 +188,12 @@ export function dataView(tab, ui, h, { signal } = {}) {
   }
   readCounts();
   if (signal) net.on('topology:changed', readCounts, { signal });
-  const files = combo(
-    ui.action('Open network…', ui.openNetwork),
-    ui.action('Save network…', () => ui.show('output', 'network')),
-  );
-  files.classList.add('network-files');
   // Keep the saved key compatible with workspaces created when the switch lived in Inspector.
   const editable = ui.toggle('inspector.edit', h.editing(), enabled => h.editing(enabled));
   editable.checked = h.editing();
   h.on('editing:changed', () => { editable.checked = h.editing(); }, { signal });
   return [
-    ui.group('', summary, files, ui.row('Editable network', editable)),
+    ui.group('', summary, ui.row('Editable network', editable)),
     ui.more(
       'Network details',
       ui.row(net.directed ? 'Mean out-degree' : 'Mean degree', mean),

@@ -1,7 +1,7 @@
 // Usage: ENGINE=webkit node tests/network-overview.mjs <site origin> <Helios Web checkout>
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
-import { mkdir } from 'node:fs/promises';
+import { mkdir, readFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
 
 const [origin, checkout] = process.argv.slice(2);
@@ -18,16 +18,21 @@ try {
     const summary = panel.getByRole('group',{name:'Network summary'});
     const node = summary.getByRole('button',{name:'Browse 119 nodes'});
     const edge = summary.getByRole('button',{name:'Browse 340 edges'});
-    const commands = panel.locator('.network-files');
+    const rail = page.getByRole('navigation', {name:'Workspace tools'});
+    const openFile = rail.getByRole('button',{name:'Open network',exact:true});
+    const saveFile = rail.getByRole('button',{name:'Save network',exact:true});
+    assert.equal(await panel.getByRole('button',{name:/^(open|save) network/i}).count(),0);
+    assert.equal(await page.getByRole('button',{name:'Save workspace',exact:true}).count(),1);
     const [type,nodes,edges,open,save] = await Promise.all([
-      summary.locator('.network-stat').first(),node,edge,commands.getByRole('button',{name:'Open network…'}),
-      commands.getByRole('button',{name:'Save network…'}),
+      summary.locator('.network-stat').first(),node,edge,openFile,saveFile,
     ].map(l=>l.boundingBox()));
     assert.ok(type.x<nodes.x && nodes.x<edges.x && type.y===nodes.y && nodes.y===edges.y);
     assert.ok(nodes.width<85 && edges.width<85 && nodes.width>=44 && edges.width>=44);
-    assert.ok(open.y>=nodes.y+nodes.height && Math.abs(open.x-type.x)<1);
-    assert.equal(open.y,save.y);
-    assert.ok(open.width<145 && save.width<145);
+    if (width>800) assert.ok(open.y<save.y && open.x===save.x);
+    else assert.ok(open.x<save.x && open.y===save.y);
+    const chooser = page.waitForEvent('filechooser');
+    await openFile.click();
+    await (await chooser).setFiles([]);
     assert.equal(await node.evaluate(el=>getComputedStyle(el).borderTopWidth),'0px');
     if (width<=800) assert.ok([nodes,edges,open,save].every(b=>b.height>=44));
     assert.ok(await panel.locator('.toolbody').evaluate(body=>body.scrollWidth<=body.clientWidth+1));
@@ -69,8 +74,21 @@ try {
     }
     await editable.uncheck();
     assert.equal(await addNode.isVisible(),false);
-    await commands.getByRole('button',{name:'Save network…'}).click();
-    await page.locator('.module[data-key=output] button:has-text("Download network")').waitFor();
+    await saveFile.click();
+    const exportButton = page.locator('.module[data-key=output]').getByRole('button',{name:'Download network'});
+    await exportButton.waitFor();
+    if (width===1440) {
+      const [file] = await Promise.all([page.waitForEvent('download'),exportButton.click()]);
+      assert.match(file.suggestedFilename(),/\.bxnet$/i);
+      const buffer = await readFile(await file.path());
+      const upload = page.waitForEvent('filechooser');
+      await openFile.click();
+      await (await upload).setFiles({name:file.suggestedFilename(),mimeType:'application/octet-stream',buffer});
+      await page.waitForFunction(() => document.querySelector('#notice').textContent.startsWith('Opened '));
+      await panel.getByRole('tab',{name:'Network',exact:true}).click();
+      await node.waitFor();
+      await edge.waitFor();
+    }
     if (width === 390) {
       await page.getByRole('navigation', {name:'Workspace tools'}).getByRole('button',{name:'Network data',exact:true}).click();
       for (const landscape of [{width:750,height:342}, {width:932,height:430}]) {

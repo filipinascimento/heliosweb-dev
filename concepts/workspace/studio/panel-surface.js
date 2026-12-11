@@ -19,6 +19,13 @@ export function setupPanelSurface(studio, options) {
     const apply = () => {
       studio.dataset.panelSurface =
         choice === 'auto' ? (system.matches ? 'solid' : 'glass') : choice;
+      const dialog = studio.ownerDocument.getElementById('dialog');
+      if (dialog && dialog.previousElementSibling === studio) {
+        dialog.dataset.panelSurface = studio.dataset.panelSurface;
+        for (const key of ['--studio-panel-opacity', '--studio-panel-blur']) {
+          dialog.style.setProperty(key, studio.style.getPropertyValue(key));
+        }
+      }
       if (input) input.checked = studio.dataset.panelSurface === 'glass';
     };
     system.addEventListener('change', apply);

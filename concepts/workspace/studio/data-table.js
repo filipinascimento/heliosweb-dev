@@ -53,7 +53,9 @@ export function mountDataTable(body, tab, h, { signal, inspect, inspectField }) 
     label = el('label');
   search.type = 'search';
   only.type = 'checkbox';
-  label.append(only, document.createTextNode(' Selected rows'));
+  label.append(only, document.createTextNode('Selected rows'));
+  const toolbar = el('div', null, 'sheet-tools');
+  toolbar.append(search, label);
   const viewport = el('div', null, 'sheet-wrap sheet-viewport');
   viewport.tabIndex = 0;
   viewport.setAttribute('role', 'region');
@@ -69,7 +71,7 @@ export function mountDataTable(body, tab, h, { signal, inspect, inspectField }) 
   const feedback = el('small', null, 'meta');
   const footer = el('div', null, 'sheet-footer');
   footer.append(feedback, button('Inspect selection', inspect));
-  body.append(search, label, viewport, footer);
+  body.append(toolbar, viewport, footer);
 
   let fields,
     nameField,
@@ -154,14 +156,16 @@ export function mountDataTable(body, tab, h, { signal, inspect, inspectField }) 
   function draw() {
     if (signal.aborted || h.network !== net) return;
     const count = matches ? matches.length : net[countKey];
-    const logicalHeight = count * ROW_HEIGHT + HEAD_HEIGHT;
+    // Field-name buttons can increase the native header height on touch devices.
+    const headerHeight = header.getBoundingClientRect().height || HEAD_HEIGHT;
+    const logicalHeight = count * ROW_HEIGHT + headerHeight;
     const trackHeight = Math.min(MAX_TRACK, logicalHeight);
     track.style.height = trackHeight + 'px';
     viewport.style.setProperty('--sheet-height', trackHeight + 'px');
     // Native scrollTop is relative to a bounded track. Large thumb jumps map proportionally.
     // For nearby scrolling we advance one logical pixel per pixel and occasionally rebase.
     const height = viewport.clientHeight;
-    const available = Math.max(0, height - HEAD_HEIGHT);
+    const available = Math.max(0, height - headerHeight);
     const maxPhysical = Math.max(0, trackHeight - height),
       maxLogical = Math.max(0, logicalHeight - height);
     let y = Math.min(maxPhysical, Math.max(0, viewport.scrollTop));
@@ -179,7 +183,12 @@ export function mountDataTable(body, tab, h, { signal, inspect, inspectField }) 
     const pastVisible = Math.min(count, Math.ceil((logical + available) / ROW_HEIGHT));
     const first = Math.max(0, firstVisible - OVERSCAN),
       end = Math.min(count, pastVisible + OVERSCAN);
-    grid.style.top = physical + first * ROW_HEIGHT - logical + 'px';
+    // Keep the table anchored at the scroll origin so native sticky column headers
+    // stay visible even between a scrollbar jump and the next render frame.
+    const before = Math.max(0, physical + first * ROW_HEIGHT - logical);
+    const after = Math.max(0, trackHeight - headerHeight - before - (end - first) * ROW_HEIGHT);
+    tbody.style.setProperty('--rows-before', before + 'px');
+    tbody.style.setProperty('--rows-after', after + 'px');
     grid.setAttribute('aria-rowcount', count + 1);
     const free = [];
     for (const [index, row] of visible)
@@ -312,6 +321,7 @@ export function mountDataTable(body, tab, h, { signal, inspect, inspectField }) 
   };
   const observer = new ResizeObserver(schedule);
   observer.observe(viewport);
+  observer.observe(header);
   function invalidate(schemaChanged = false) {
     searchToken++;
     refreshQuery = true;

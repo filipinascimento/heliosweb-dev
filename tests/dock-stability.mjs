@@ -1,0 +1,147 @@
+// Exercise native scrollports, hit testing and the composited renderer, including
+// when a side panel is shorter than the neighbouring dock's row.
+import assert from 'node:assert/strict';
+import {createRequire} from 'node:module';
+import {resolve} from 'node:path';
+const [origin, checkout] = process.argv.slice(2);
+const engine = process.env.ENGINE || 'chromium';
+const playwright = createRequire(resolve(checkout,'package.json'))('playwright');
+const browser = await playwright[engine].launch(engine === 'chromium' ? {args:['--enable-unsafe-swiftshader']} : {});
+try {
+  const page = await browser.newPage({viewport:{width:1300,height:880}});
+  const errors = [];
+  page.on('pageerror',e=>errors.push(e.message));
+  page.setDefaultTimeout(12000);
+  await page.goto(new URL('/concepts/workspace/studio/?renderer=webgl&panelSurface=glass',origin).href);
+  await page.locator('body[data-ready]').waitFor();
+  const panel = key => page.locator('.module[data-key="'+key+'"]');
+  const nav = key => page.locator('#nav [data-panel="'+key+'"]').click();
+  const place = async (key,where) => {
+    await panel(key).locator('.place').click();
+    await page.getByRole('button',{name:'Attach '+where,exact:true}).click();
+  };
+  const settled = () => page.evaluate(()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r))));
+  const bounds = selector => page.locator(selector).boundingBox();
+  const tab = async (key,name) => {
+    await panel(key).getByRole('tab',{name,exact:true}).click();
+    await settled();
+  };
+  await page.evaluate(async()=>{
+    const {registerPanel}=await import('./panel-registry.js');
+    registerPanel({id:'glass-test',name:'Surface probe',group:'Test',render:({helios})=>{window.testGraph=helios;}});
+  });
+  await nav('glass-test');
+  await panel('glass-test').getByRole('button',{name:'Close Surface probe'}).click();
+  await nav('explore');
+  await place('explore','right');
+  await nav('data');
+  await place('data','below graph');
+  await settled();
+  const row = await bounds('#bottom'), graph = await bounds('#graph canvas');
+  for (const name of ['Nodes','Attributes','Network']) {
+    await tab('data',name);
+    assert.deepEqual(await bounds('#bottom'),row,'default row dimensions on '+name);
+    assert.deepEqual(await bounds('#graph canvas'),graph,'camera viewport on '+name);
+  }
+  await page.getByRole('button',{name:'Extend bottom row across right dock'}).click();
+  await settled();
+  const end = await bounds('#bottom');
+  assert.ok(end.x+end.width<1200);
+  assert.equal(await page.evaluate(y=>!!document.elementFromPoint(1260,y)?.closest('#graph'),end.y+8),true);
+
+  await nav('scene');
+  await place('scene','right');
+  await page.waitForFunction(()=>document.querySelectorAll('#right > [data-stack-side=right]').length>=2);
+  const headers = () => page.locator('#right > .module > .module-head').evaluateAll(
+    items=>items.map(item=>item.getBoundingClientRect().top));
+  const anchors = await headers();
+  for (const [key,name] of [['explore','Filters'],['scene','Rendering'],['explore','Interaction styles']]) {
+    await tab(key,name);
+    assert.deepEqual(await headers(),anchors);
+  }
+  const body = panel('explore').locator('.module-content');
+  await body.evaluate(n=>n.scrollTop=n.scrollHeight);
+  const before = await body.evaluate(n=>n.scrollTop);
+  assert.ok(before>0);
+  await body.hover();
+  await page.mouse.wheel(0,1200);
+  await settled();
+  assert.deepEqual(await headers(),anchors);
+  assert.deepEqual(await page.evaluate(()=>[window.scrollY,document.getElementById('right').scrollTop]),[0,0]);
+
+  // A real change to the graph's clear color must reach the composited pixel
+  // under each glass surface. Computed blur alone won't detect an opaque ancestor.
+  const pixel = async (x,y) => {
+    const png = await page.screenshot({clip:{x:Math.round(x),y:Math.round(y),width:1,height:1}});
+    return page.evaluate(async encoded=>{
+      const img = new Image();
+      img.src = 'data:image/png;base64,'+encoded;
+      await img.decode();
+      const c=document.createElement('canvas').getContext('2d');
+      c.drawImage(img,0,0);
+      return [...c.getImageData(0,0,1,1).data].slice(0,3);
+    },png.toString('base64'));
+  };
+  const through = async (selector,solid=false) => {
+    const b=await bounds(selector);
+    const x=b.x+5, y=b.y+Math.min(22,b.height/2);
+    const colors=[];
+    for (const value of ['#ff0000','#0000ff']) {
+      await page.evaluate(value=>testGraph.background(value) && undefined,value);
+      await settled();
+      colors.push(await pixel(x,y));
+    }
+    const [red,blue]=colors;
+    if (solid) assert.deepEqual(red,blue,'solid '+selector);
+    else assert.ok(red[0]>blue[0]+3 && blue[2]>red[2]+3,selector+': '+JSON.stringify(colors));
+  };
+  await through('#library');
+  await through('#right > .module:first-child');
+  await page.locator('#document').click();
+  await through('#workspace-drawer');
+  await page.keyboard.press('Escape');
+  await page.locator('.canvas-tool-corner').click();
+  await through('.helios-links');
+  await page.keyboard.press('Escape');
+  await page.locator('#arrangements').click();
+  await through('#dialog');
+  await page.getByRole('switch',{name:'Blur panel backgrounds'}).uncheck();
+  await through('#dialog',true);
+  await page.keyboard.press('Escape');
+  await through('#library',true);
+  await page.evaluate(async()=>(await import('./panel-surface.js')).configurePanelSurface({mode:'glass'}) && undefined);
+  // Above the graph, a minimal extension can be shorter than the row. The
+  // space below that extension must reach the same render canvas too.
+  for (const key of ['scene','explore'])
+    await panel(key).locator('.module-head button[aria-label^="Close "]').click();
+  await nav('glass-test');
+  await place('glass-test','right');
+  await place('data','above graph');
+  await tab('data','Nodes');
+  await page.getByRole('button',{name:'Extend top row across right dock'}).click();
+  await settled();
+  const upper=await bounds('#top'), narrow=await bounds('#right');
+  assert.ok(narrow.y+narrow.height+4<upper.y+upper.height);
+  assert.ok(await page.evaluate(y=>!!document.elementFromPoint(1260,y)?.closest('#graph'),upper.y+upper.height-2));
+  await panel('glass-test').getByRole('button',{name:'Close Surface probe'}).click();
+
+  for (const [width,height] of [[844,390],[390,844]]) {
+    await page.setViewportSize({width,height});
+    await nav('scene');
+    await settled();
+    assert.deepEqual(await bounds('#graph canvas'),{x:0,y:0,width,height});
+    await through('#library');
+    await through('.module.focus');
+    const frame=await bounds('#canvas-area');
+    const x=Math.floor(frame.x+frame.width*.45), y=Math.floor(frame.y+frame.height*.58);
+    assert.ok(await page.evaluate(([x,y])=>!!document.elementFromPoint(x,y)?.closest('#graph'),[x,y]));
+    const zoom=await page.evaluate(()=>testGraph.cameraPose().zoom);
+    await page.mouse.move(x,y);
+    await page.mouse.wheel(0,-140);
+    await page.waitForFunction(v=>testGraph.cameraPose().zoom!==v,zoom);
+  }
+  assert.deepEqual(errors,[]);
+  console.log(engine+': stable row tabs, stack anchors, corner hit, contained scrolling, real canvas behind panels, menus and rail; phone zoom passed');
+} finally {
+  await browser.close();
+}

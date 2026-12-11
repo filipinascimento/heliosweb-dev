@@ -494,6 +494,8 @@ body [hidden] {
   vertical-align: middle;
 }
 .module-head {
+  -webkit-user-select: none;
+  user-select: none;
   touch-action: none;
 }
 
@@ -588,7 +590,7 @@ hr.navgroup { border: 0; border-top: 1px solid var(--rule); margin: 4px 8px; }
     pointer-events:auto; overflow:auto;
     max-height:min(var(--row-height,34dvh),calc(100dvh * var(--row-max-fraction)));
   }
-  :is(#top,#bottom) > .module { width:auto !important; height:var(--row-height,auto);
+  :is(#top,#bottom) > .module { width:auto !important; height:var(--row-height,var(--initial-row-height,auto));
     max-height:min(var(--row-height,34dvh),calc(100dvh * var(--row-max-fraction))); }
   #studio :is(#top,.row-ends[data-row=top]) {
     grid-area:1/2; margin-inline:var(--top-left,0px) var(--top-right,0px);

@@ -13,3 +13,7 @@ Top and bottom docks can share a row horizontally. Drag either end across a side
 In Camera, a shaded globe shows the orbit axis passing through the graph center. A faceted arrowhead marks the positive end, and a recessed cap marks the opposite end. Drag either end or enter its direction in XYZ or azimuth and elevation. Turning the camera updates the display while preserving the chosen world axis. The lighting control offers the same coordinate choices. Phones keep the active panel beside the graph in landscape and below it in portrait.
 
 Data → Network now holds the Editable network switch. It controls the canvas editing tools and selected attributes in Inspector. The Light from globe uses continuous diffuse shading as the source moves around its surface.
+
+Open network and Save network are available in the navigation rail. Search and Selected rows share a compact toolbar above each data table. Column headings stay in place while the table recycles rows, including when jumping to the end of a large network.
+
+Docked panels share their title row with tabs wherever space permits. Section headings and expandable options have distinct treatments. Title drags suppress text selection. Changing a tab keeps neighbouring panel headers anchored. The graph extends beneath partial docks and glass menus, and scrolling stays inside the active panel or list.

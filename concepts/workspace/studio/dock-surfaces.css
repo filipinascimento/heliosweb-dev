@@ -45,3 +45,43 @@
   min-height: 42px;
   cursor: pointer;
 }
+
+html, body, #studio {
+  overscroll-behavior: none;
+  overflow: clip;
+}
+.dock, #library { overscroll-behavior: none; }
+:is(.module-content, #workspace-drawer, #dialog, .sheet-wrap) {
+  overscroll-behavior: contain;
+}
+
+#studio[data-panel-surface=glass] :is(#library, #workspace-drawer, .helios-links),
+#dialog[data-panel-surface=glass] {
+  background: rgb(12 14 18 / var(--studio-panel-opacity, .72));
+  -webkit-backdrop-filter: blur(var(--studio-panel-blur, 14px));
+  backdrop-filter: blur(var(--studio-panel-blur, 14px));
+}
+#studio[data-panel-surface=solid] :is(#library, #workspace-drawer, .helios-links),
+#dialog[data-panel-surface=solid] {
+  background: var(--surface);
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+
+/* Render once under every dock. Tools and legends use the unobstructed frame. */
+#canvas-area { z-index: 0; overflow: visible; }
+#graph { position: fixed; inset: 0; }
+@media (max-width:800px), (max-width:1000px) and (max-height:500px) {
+  #studio :is(.dock, #floats) { z-index: 2; background: transparent; }
+}
+@media (min-width:801px) and (min-height:501px), (min-width:1001px) {
+  :is(#left, #right):has(> .module + .module) {
+    display: flex;
+    flex-direction: column;
+  }
+  :is(#left, #right) > .module[data-stack-side] {
+    flex: 0 1 var(--stack-slot);
+    height: var(--stack-slot);
+    min-height: 86px;
+  }
+}

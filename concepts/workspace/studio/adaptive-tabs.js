@@ -2,6 +2,8 @@
 export function mountAdaptiveTabs(list) {
   if (list.hidden) return;
   const tabs = [...list.children];
+  const head = list.parentElement;
+  const title = head.querySelector('h1');
   const events = new AbortController();
   const options = { signal: events.signal };
   let tip, anchor, hovered, focused;
@@ -32,19 +34,54 @@ export function mountAdaptiveTabs(list) {
       ? rect.bottom + 4 : Math.max(4, rect.top - label.height - 4)) + 'px';
   }
   function fit() {
-    if (!list.clientWidth) { dismiss(); return; }
+    if (!head.clientWidth || (document.body.dataset.sheet === 'peek' && !list.offsetWidth)) {
+      dismiss();
+      return;
+    }
+    // Try real header contents at their intrinsic size. Host tabs may use custom
+    // labels, optional icons, localized names or a different number of actions.
+    head.dataset.tabLayout = 'inline';
+    delete head.dataset.shortTitle;
+    title.textContent = title.dataset.full;
     list.removeAttribute('data-icons-only');
-    const style = getComputedStyle(list);
-    const room = list.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight);
-    const buttons = tabs.reduce((width, tab) => width + tab.getBoundingClientRect().width, 0);
-    const gaps = (tabs.length - 1) * (parseFloat(style.columnGap) || 0);
-    list.toggleAttribute('data-icons-only', buttons + gaps > room);
+    if (head.scrollWidth > head.clientWidth) {
+      list.setAttribute('data-icons-only', '');
+      if (head.scrollWidth > head.clientWidth) {
+        title.textContent = title.dataset.short;
+        head.dataset.shortTitle = '';
+        if (head.scrollWidth > head.clientWidth) {
+          head.dataset.tabLayout = 'stacked';
+          delete head.dataset.shortTitle;
+          title.textContent = title.dataset.full;
+          list.removeAttribute('data-icons-only');
+          list.toggleAttribute('data-icons-only', list.scrollWidth > list.clientWidth);
+        }
+      }
+    }
     dismiss();
     showCaption();
   }
-  const observer = new ResizeObserver(fit);
-  observer.observe(list);
-  document.fonts.addEventListener('loadingdone', fit, options);
+  // The available width belongs to the whole panel. The list itself shrinks
+  // when condensed, so observing its width would feed its own layout back in.
+  let measured;
+  let frame;
+  function requestFit() {
+    if (frame != null) return;
+    frame = requestAnimationFrame(() => {
+      frame = null;
+      fit();
+    });
+  }
+  const observer = new ResizeObserver(([entry]) => {
+    if (measured !== entry.contentRect.width) {
+      measured = entry.contentRect.width;
+      requestFit();
+    }
+  });
+  observer.observe(head.closest('.module'));
+  const touchLayout = matchMedia('(pointer:coarse), (max-width:800px), (max-width:1000px) and (max-height:500px)');
+  touchLayout.addEventListener('change', requestFit, options);
+  document.fonts.addEventListener('loadingdone', requestFit, options);
   list.addEventListener('pointerover', event => {
     if (event.pointerType === 'touch') return;
     hovered = event.target.closest('[role=tab]');
@@ -76,6 +113,7 @@ export function mountAdaptiveTabs(list) {
   fit();
   return () => {
     observer.disconnect();
+    cancelAnimationFrame(frame);
     events.abort();
     dismiss();
   };

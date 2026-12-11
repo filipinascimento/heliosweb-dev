@@ -25,3 +25,49 @@
   #library #nav button {width:auto;min-width:54px;max-width:100px;flex:1 0 auto;padding-inline:4px;scroll-snap-align:start;}
   #library #nav button:first-child {position:static;}
 }
+
+/* Panel identity, navigation and actions stay together as the dock changes size. */
+.module > .module-head {
+  display:grid;flex:0 0 auto;grid-template-columns:minmax(0,1fr) auto;align-items:center;
+  column-gap:6px;row-gap:0;padding:3px 5px 3px 7px;min-height:35px;
+}
+.module > .module-head::before {display:none;}
+.panel-identity,.panel-actions {display:flex;align-items:center;}
+.panel-identity {min-width:0;gap:5px;}
+.panel-identity::before {
+  content:'';flex:0 0 5px;height:14px;
+  background:radial-gradient(circle,#738390 .9px,transparent 1.1px) 0 0/3px 4px;
+}
+.panel-identity > svg {flex:none;width:16px;height:16px;fill:none;stroke:#b8c9d6;stroke-width:1.55;}
+.module-head .panel-identity h1 {
+  color:#f5f8fb;font-size:14.5px;font-weight:680;letter-spacing:-.02em;
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+}
+#studio[data-panel-surface=glass] .module > .module-head {background:rgb(151 170 186 / 8%);}
+.panel-actions {justify-self:end;gap:1px;}
+.panel-actions button {margin:0;flex:none;}
+.module-head[data-tab-layout=inline] {grid-template-columns:max-content max-content minmax(max-content,1fr);}
+.module .module-head .tabs {
+  align-items:stretch;width:auto;min-width:0;gap:2px;padding:0;overflow-x:auto;
+  border:0;background:transparent;
+}
+.module .module-head[data-tab-layout=inline] .tabs {width:max-content;overflow:visible;margin-left:2px;}
+.module .module-head .tabs > button {
+  display:inline-flex;align-items:center;justify-content:center;gap:4px;
+  min-height:29px;padding:3px 6px;line-height:1.1;cursor:pointer;
+  border-radius:4px;border:1px solid transparent;font-size:12px;
+}
+.module .module-head .tabs button:hover {background:#899db319;}
+.module .module-head .tabs button[aria-selected=true] {background:#30434f;color:#effcfa;border-color:#607d87;}
+.module .module-head[data-tab-layout=inline] .tabs[data-icons-only] > .illustrated-tab {
+  flex:0 0 28px;min-width:28px;padding:3px;
+}
+.module-head[data-short-title] .panel-identity > svg {display:none;}
+.module-head[data-short-title] {column-gap:4px;}
+.module-head[data-tab-layout=stacked] .tabs {grid-row:2;grid-column:1/-1;margin-top:3px;padding:3px 0 1px;}
+.module-head[data-tab-layout=stacked] .panel-actions {grid-column:2;grid-row:1;}
+@media(pointer:coarse),(max-width:800px),(max-width:1000px) and (max-height:500px) {
+  .panel-identity::before {display:none;}
+  .module .module-head .tabs > button {min-height:44px;min-width:44px;}
+  .module .module-head[data-tab-layout=inline] .tabs[data-icons-only] > .illustrated-tab {flex-basis:44px;min-width:44px;}
+}

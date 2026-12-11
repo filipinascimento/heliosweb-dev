@@ -1,3 +1,4 @@
+import { measureDockSlots } from './dock-slots.js';
 import { desktopLayout } from './workspace-layout.js';
 import { mountAdaptiveTabs } from './adaptive-tabs.js';
 import {homeView,workspaceGlyph} from './home-view.js';
@@ -246,6 +247,10 @@ function setPinned(p, value) {
   p.pin.title = value ? 'Unpin panel' : 'Keep panel open';
 }
 function place(p, dock, x, y) {
+  if (p.dock !== dock) {
+    p.box.style.removeProperty('--stack-slot');
+    delete p.box.dataset.stackSide;
+  }
   p.dock = ['left', 'right', 'top', 'bottom', 'float'].includes(dock) ? dock : 'right';
   p.box.classList.toggle('floating', p.dock === 'float');
   p.box.dataset.dock = p.dock;
@@ -419,6 +424,7 @@ function openPanel(key, tab) {
     }, 'sheet-size');
     header.addEventListener('pointerdown', event => {
       if (!sizeSheet.getClientRects().length || !event.isPrimary || event.button!==0 || event.target.closest('button')) return;
+      event.preventDefault();
       header.setPointerCapture(event.pointerId);
       const finish = end => {
         if (end.pointerId !== event.pointerId) return;
@@ -435,9 +441,20 @@ function openPanel(key, tab) {
     });
     sizeSheet.title = 'Change sheet height';
     sizeSheet.setAttribute('aria-label', 'Change sheet height');
-    header.append(panelIcon(key), el('h1', spec.name), sizeSheet, pin, menu, x);
+    const identity = el('div', null, 'panel-identity');
+    const title = el('h1', spec.name);
+    title.dataset.full = spec.name;
+    title.dataset.short = key === 'workspace' ? spec.name : spec.shortName || spec.name;
+    title.title = spec.name;
+    title.setAttribute('aria-label', spec.name);
+    identity.append(panelIcon(key), title);
+    const actions = el('div', null, 'panel-actions');
+    actions.append(sizeSheet, pin, menu, x);
+    header.append(identity, tabs, actions);
     enablePanelDragging(p,header,{ place, focus, rowBounds:rowEnds.bounds, commit:moved => {setPinned(moved,true); scheduleDraft();} });
-    box.append(header, tabs, content);
+    identity.title = header.title;
+    header.removeAttribute('title');
+    box.append(header, content);
     tabs.hidden = Object.keys(spec.tabs).length < 2;
     place(p, saved?.dock || 'right', saved?.x, saved?.y);
     for (const [id, label] of Object.entries(spec.tabs)) {
@@ -815,7 +832,7 @@ function renderNavigation() {
       items.append(b);
     }
   }
-  $('nav').replaceChildren(items);
+  $('panel-links').replaceChildren(items);
   focus(focusKey);
   if (active) nav.get(active)?.focus();
 }
@@ -841,6 +858,7 @@ async function start() {
     commit: scheduleDraft,
   });
   const updateInsets = () => {
+    measureDockSlots($('studio'), desktop.matches);
     const gap = 8;
     const extent = id => desktop.matches ? $(id).getBoundingClientRect().width : 0;
     const right = extent('right'), left = extent('left');
@@ -850,7 +868,15 @@ async function start() {
     canvas.style.setProperty('--tool-left', left + 'px');
     canvas.style.setProperty('--tool-right', right + 'px');
     grips.update();
-    h.overlayInsets({ top:8, left, right:right + canvas.querySelector('.canvas-tool-corner').offsetWidth + gap, bottom:0 });
+    const frame = canvas.getBoundingClientRect();
+    const surface = $('graph').getBoundingClientRect();
+    canvas.style.setProperty('--tool-frame-height', frame.height + 'px');
+    h.overlayInsets({
+      top:8 + frame.top - surface.top,
+      left:left + frame.left - surface.left,
+      right:right + surface.right - frame.right + canvas.querySelector('.canvas-tool-corner').offsetWidth + gap,
+      bottom:surface.bottom - frame.bottom,
+    });
   };
   // A side measurement can resize both rows. Update after the observer pass.
   let dockFrame = 0;
@@ -860,6 +886,8 @@ async function start() {
   }
   const dockObserver = new ResizeObserver(scheduleInsets);
   for (const id of ['left', 'right', 'top', 'bottom', 'canvas-area', 'library']) dockObserver.observe($(id));
+  const membership = new MutationObserver(scheduleInsets);
+  for (const id of ['left', 'right', 'top', 'bottom']) membership.observe($(id), {childList:true});
   desktop.addEventListener('change', scheduleInsets);
   renderNavigation();
   onPanelRegistration(() => {
@@ -886,6 +914,7 @@ async function start() {
       $('studio').toggleAttribute('data-empty',empty);
       $('graph').inert=empty;
       $('arrangements').disabled=empty;
+      $('save-network').disabled=empty;
       for(const [key,b] of nav)if(key!=='workspace')b.disabled=empty;
       if (empty) {
         cancelAnalysis(h.network);
@@ -931,6 +960,8 @@ async function start() {
   configureWorkspaceDrawer();
   $('arrangements').onclick = arrangementsMenu;
   $('save').onclick = run(saveCurrent);
+  $('open-network').onclick = openNetwork;
+  $('save-network').onclick = () => show('output','network');
   $('fold').onclick = () => {
     setNavExpanded(!document.body.classList.contains('nav-expanded'));
     scheduleDraft();

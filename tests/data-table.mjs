@@ -68,7 +68,24 @@ try {
     page.evaluate(
       () => new Promise((ok) => requestAnimationFrame(() => requestAnimationFrame(ok))),
     );
+  async function jumpAndCheckHeaders(fraction) {
+    const check = (viewport, fraction) => {
+      if (fraction !== null) viewport.scrollTop = (viewport.scrollHeight - viewport.clientHeight) * fraction;
+      const top = viewport.getBoundingClientRect().top + viewport.clientTop;
+      return Array.from(viewport.querySelectorAll('thead th')).every(th => Math.abs(th.getBoundingClientRect().top - top) < 1);
+    };
+    // A native sticky heading must remain at the viewport edge even before the scheduled draw.
+    assert.ok(await scroll.evaluate(check,fraction), 'header moved during scrollbar jump to '+fraction);
+    await settle();
+    assert.ok(await scroll.evaluate(check,null), 'header moved after rendering at '+fraction);
+  }
+  async function checkToolbar() {
+    const [search,toggle] = await Promise.all([page.getByRole('searchbox'),page.getByLabel('Selected rows')].map(l=>l.boundingBox()));
+    assert.ok(search.width>70 && search.width<=320 && search.x+search.width<=toggle.x);
+    assert.ok(Math.abs(search.y+search.height/2 - toggle.y-toggle.height/2)<2);
+  }
   await settle();
+  await checkToolbar();
   assert.match(await report(), /^1–\d+ of 1000000$/);
   assert.ok((await rows.count()) < 30);
   assert.ok(await page.evaluate(() => meter.ids < 40 && meter.values < 40));
@@ -87,10 +104,7 @@ try {
   await page.evaluate(() => {
     meter.ids = meter.values = 0;
   });
-  await scroll.evaluate((e) => {
-    e.scrollTop = e.scrollHeight;
-  });
-  await settle();
+  await jumpAndCheckHeaders(1);
   assert.match(await report(), /–1000000 of 1000000$/);
   assert.ok(await page.evaluate(() => meter.ids < 30 && meter.values === meter.ids));
   assert.ok(
@@ -108,10 +122,7 @@ try {
         ) < 2,
     ),
   );
-  await scroll.evaluate((e) => {
-    e.scrollTop = 0;
-  });
-  await settle();
+  for (const fraction of [.4,.9,.1,0]) await jumpAndCheckHeaders(fraction);
   await page.getByRole('button', { name: 'Name', exact: true }).click();
   assert.deepEqual(await page.evaluate(() => field), ['node', 'Name']);
   await page.getByRole('searchbox').fill('orchid');
@@ -138,8 +149,7 @@ try {
   await page.evaluate(() => mount('edges'));
   await settle();
   assert.deepEqual(await rows.first().locator('td').allTextContents(), ['0', '0', '1']);
-  await scroll.evaluate((e) => (e.scrollTop = e.scrollHeight));
-  await settle();
+  for (const fraction of [.6,1,.5]) await jumpAndCheckHeaders(fraction);
   assert.ok((await rows.count()) < 30);
   await page.getByRole('searchbox').fill('21');
   assert.equal(await report(), 'No rows');
@@ -150,6 +160,7 @@ try {
   await page.setViewportSize({ width: 390, height: 640 });
   await settle();
   assert.ok((await rows.count()) < before);
+  await checkToolbar();
   assert.deepEqual(errors, []);
   console.log(
     engine +

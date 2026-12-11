@@ -9,7 +9,7 @@ const playwright = createRequire(resolve(checkout, 'package.json'))('playwright'
 const browser = await playwright[engine].launch(engine === 'chromium'
   ? { args: ['--enable-unsafe-swiftshader'],channel:process.env.CHROME_CHANNEL } : {});
 try {
-  const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
+  const page = await browser.newPage({ viewport: { width: 1800, height: 1000 } });
   await page.goto(new URL('/concepts/workspace/studio/?renderer=webgl', origin).href);
   await page.locator('body[data-ready]').waitFor();
   const rail = page.locator('#nav');
@@ -32,6 +32,7 @@ try {
     assert.equal(result.glyph,18);
   }
   await assertFullStrip(inspectorList);
+  assert.equal(await inspector.locator('.module-head').getAttribute('data-tab-layout'),'inline');
   await rail.getByRole('button', {name:'Mapping & style'}).click();
   const panel = page.locator('.module[data-key=style]');
   const list = panel.getByRole('tablist');
@@ -39,28 +40,31 @@ try {
   const labels = await tabs.evaluateAll(elements => elements.map(e => e.getAttribute('aria-label')));
   assert.deepEqual(labels,['Nodes','Edges','Labels','Density','Legends']);
   // Exercise both directions against the same elements with the dock still open.
-  async function resize(width, compact) {
+  async function resize(width, layout, compact) {
     await panel.evaluate((p,w) => { p.style.width = w+'px'; }, width);
-    await page.waitForFunction(({width, compact}) => {
-      const t = document.querySelector('.module[data-key=style] [role=tablist]');
-      return Math.abs(t.clientWidth-width) < 5 && t.hasAttribute('data-icons-only') === compact;
-    },{width,compact},{timeout:4000}).catch(async e => {
-      throw new Error('Expected width ' + width + ', compact=' + compact + '; measured ' +
-        JSON.stringify(await list.evaluate(t=>[t.clientWidth,t.scrollWidth,t.hasAttribute('data-icons-only')])) + ' (' + e.message + ')');
+    await page.waitForFunction(({width,layout,compact}) => {
+      const p=document.querySelector('.module[data-key=style]'), h=p.querySelector('.module-head'), t=h.querySelector('[role=tablist]');
+      return Math.abs(p.clientWidth-width)<5 && h.scrollWidth<=h.clientWidth+1 && h.dataset.tabLayout===layout && t.hasAttribute('data-icons-only')===compact;
+    },{width,layout,compact});
+    const bounds = await panel.evaluate(p=>{
+      const rect=el=>el.getBoundingClientRect().toJSON();
+      return Object.fromEntries(Object.entries({head:p.querySelector('.module-head'),title:p.querySelector('h1'),
+        tabs:p.querySelector('.tabs'),actions:p.querySelector('.panel-actions'),content:p.querySelector('.module-content')}).map(([k,v])=>[k,rect(v)]));
     });
-    assert.ok(await list.evaluate(el => el.scrollWidth <= el.clientWidth));
+    const {head,title,tabs:strip,actions,content}=bounds;
+    assert.ok(strip.left>=head.left && actions.right<=head.right && strip.right<=head.right, JSON.stringify(bounds));
+    assert.ok(strip.bottom<=content.top+1 && actions.bottom<=content.top+1,JSON.stringify(bounds));
+    if(layout==='inline') assert.ok(title.right<=strip.left && strip.right<=actions.left && strip.top<actions.bottom,JSON.stringify(bounds));
+    else assert.ok(strip.top>=title.bottom && strip.top>=actions.bottom,JSON.stringify(bounds));
+    assert.ok(await list.evaluate(el => el.scrollWidth <= el.clientWidth+1));
     assert.equal(await tabs.nth(0).locator('span').isVisible(),!compact);
+    assert.ok(await panel.getByRole('heading',{name:'Mapping & style',exact:true}).isVisible());
   }
-  await resize(500,false);
-  const natural = await tabs.evaluateAll(elements => {
-    const list = elements[0].parentElement;
-    const css = getComputedStyle(list);
-    const measured = elements.reduce((sum,el) => sum + el.getBoundingClientRect().width,0);
-    return Math.ceil(measured + parseFloat(css.columnGap)*(elements.length-1)
-      + parseFloat(css.paddingLeft) + parseFloat(css.paddingRight)) + 2;
-  });
-  await resize(natural+3,false);
-  await resize(natural-6,true);
+  await resize(710,'inline',false);
+  await resize(390,'inline',true);
+  await resize(322,'inline',true);
+  await resize(240,'stacked',true);
+  await resize(390,'inline',true);
   const edges = list.getByRole('tab',{name:'Edges'});
   await edges.hover();
   assert.equal(await page.getByRole('tooltip').innerText(),'Edges');
@@ -74,18 +78,44 @@ try {
   await page.keyboard.press('End');
   assert.equal(await list.getByRole('tab',{name:'Legends'}).getAttribute('tabindex'),'0');
   await page.keyboard.press('Home');
-  await resize(500,false);
+  await resize(710,'inline',false);
   assert.equal(await page.getByRole('tooltip').count(),0);
+  // The same header follows the panel onto a wide horizontal dock.
+  await panel.getByRole('button',{name:'Arrange Mapping & style'}).click();
+  await page.getByRole('button',{name:'Attach below graph',exact:true}).click();
+  await page.waitForFunction(()=>{
+    const h=document.querySelector('#bottom .module[data-key=style] .module-head');
+    return h?.dataset.tabLayout==='inline' && !h.querySelector('.tabs').hasAttribute('data-icons-only');
+  });
+  await panel.getByRole('button',{name:'Arrange Mapping & style'}).click();
+  await page.getByRole('button',{name:'Attach right',exact:true}).click();
   // A host can provide long names and omit tab icons. Text-only tabs retain their labels.
   await page.evaluate(async() => {
     const {registerPanel} = await import('./panel-registry.js');
     registerPanel({id:'adaptive-example',name:'Coverage by community',group:'Analysis',
-      tabs:{nodes:'Nodes',example:'Parameter estimates'},render(){}});
+      tabs:{nodes:'Nodes',example:'Parameter estimates'},render({body,ui}){
+        body.append(ui.more('Parameters',ui.more('Range',ui.row('Minimum',ui.number('example.low',0)))));
+      }});
   });
   const custom = rail.getByRole('button',{name:'Coverage by community'});
   await custom.click();
   const named = page.getByRole('tab',{name:'Parameter estimates'});
   assert.ok(await named.isVisible());
+  const extension=page.locator('.module[data-key=adaptive-example]');
+  const disclosure=extension.locator('summary',{hasText:'Parameters'});
+  const disclosureBox = await disclosure.boundingBox();
+  assert.equal(await disclosure.evaluate(summary=>getComputedStyle(summary).listStyleType),'none');
+  await disclosure.focus();
+  await page.keyboard.press('Enter');
+  const nested=extension.locator('summary',{hasText:'Range'});
+  assert.ok(await nested.isVisible());
+  const openBox=await disclosure.boundingBox();
+  assert.equal(openBox.x,disclosureBox.x);
+  await nested.click();
+  assert.ok(await extension.getByRole('spinbutton',{name:'Minimum'}).isVisible());
+  await disclosure.click();
+  assert.ok(await disclosure.evaluate(summary=>!summary.parentElement.open
+    && summary.parentElement.getBoundingClientRect().height<=summary.getBoundingClientRect().height+1));
   async function checkRail() {
     const clipping = await rail.getByRole('button').evaluateAll(items => items.flatMap(b => {
       const label = [...b.querySelectorAll('span')].find(s => s.getBoundingClientRect().width);
@@ -105,6 +135,9 @@ try {
   await page.setViewportSize({width:320,height:650});
   await list.locator(':scope[data-icons-only]').waitFor();
   await assertFullStrip(list);
+  const head=await panel.locator('.module-head').boundingBox();
+  const tabBox=await list.boundingBox();
+  assert.ok(tabBox.y+tabBox.height<=head.y+head.height+1);
   const box = await edges.boundingBox();
   assert.ok(box.width >= 44 && box.height >= 44);
   assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth),320);

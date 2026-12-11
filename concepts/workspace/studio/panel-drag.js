@@ -10,6 +10,9 @@ export function enablePanelDragging(panel, header, { place, commit, focus, rowBo
       !desktopLayout.matches
     )
       return;
+    // Cancel native text selection on the press, before the drag threshold is
+    // reached. Header buttons and tabs still receive their normal activation.
+    start.preventDefault();
     const original = {
       dock: panel.dock,
       x: panel.x,
