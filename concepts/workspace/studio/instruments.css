@@ -3,6 +3,8 @@
   --surface:#151b23; --rule:#303b48; --muted:#a6b3be;
   --cyan:#7de6dc; --accent:#a7baff;
   --chrome:#151d27; --chrome-line:#425365; --bright:#eaf6ff;
+  /* Touch layouts enlarge controls to these sizes. Tune them here. */
+  --touch-target:36px; --touch-field:34px;
 }
 #library {background:#111821;border-color:#2d3948;}
 #library #nav button {border:0;border-radius:0;color:#a6b4c1;}
@@ -61,21 +63,21 @@
 .dragging-panel,.dragging-panel * {cursor:grabbing!important;user-select:none;}
 .module.moving {background:var(--surface);box-shadow:0 14px 40px #0009;pointer-events:none;z-index:70;}
 @media (pointer:coarse),(max-width:800px), (max-width:1000px) and (max-height:500px) {
-  .canvas-tools {--tool-size:49px;}
-  .canvas-tool,.canvas-tool-column .canvas-tool {min-height:44px;min-width:44px;padding:9px;}
-  .canvas-tool-corner {padding:10px;}
+  .canvas-tools {--tool-size:43px;}
+  .canvas-tool,.canvas-tool-column .canvas-tool {width:39px;height:39px;min-height:39px;min-width:39px;padding:7px;}
+  .canvas-tool-corner {padding:8px;}
   .module-head button,.module .tabs button,.choice-strip button,.actions button,
-  .toolbody summary,.toolbody .action,.list-btn {min-height:44px;}
-  .module-head button {min-width:44px;}
-  .toolbody .control-row {min-height:44px;}
+  .toolbody summary,.toolbody .action,.list-btn {min-height:var(--touch-target);}
+  .module-head button {min-width:var(--touch-target);}
+  .toolbody .control-row {min-height:var(--touch-target);}
   .module-head::before {display:none;}
 }
 @media (max-width:800px), (max-width:1000px) and (max-height:500px) {
-  #canvas-area > #document.workspace-switch {left:8px;top:auto;bottom:8px;min-height:44px;max-width:min(55%,210px);}
+  #canvas-area > #document.workspace-switch {left:8px;top:auto;bottom:8px;min-height:var(--touch-target);max-width:min(55%,210px);}
   .canvas-tools {max-width:calc(100% - 16px);}
   .module .tabs {flex:none;}
   .module .tabs button {font-size:13px;}
-  #library #nav button {min-width:54px;min-height:50px;}
+  #library #nav button {min-width:54px;min-height:46px;}
   .drag-hint,.dock-guide {display:none;}
 }
 .effect-power {display:flex;align-items:center;gap:8px;min-height:34px;padding:0 3px;cursor:pointer;color:#edf5fb;}
@@ -108,7 +110,7 @@
 .orbit-tip polygon {stroke-width:.3;stroke-linejoin:round;}
 @media(pointer:coarse),(max-width:800px), (max-width:1000px) and (max-height:500px) {
   #studio .toolbody .direction-head .choice-strip button,
-  .toolbody :is(.light-angle,.light-component) :is(input[type=number],input[type=range]) {min-height:44px;}
+  .toolbody :is(.light-angle,.light-component) :is(input[type=number],input[type=range]) {min-height:var(--touch-target);}
 }
 .dock .module.lifted,.module.lifted {border-color:#9bbfc9;box-shadow:0 7px 20px #05090d99;}
 .module.lifted > .module-head {cursor:grabbing;background:#26343f;}
@@ -118,10 +120,10 @@
 .toolbody .temperature-readout polyline {stroke:#ffb577;filter:drop-shadow(0 0 2px #ef8b4950);}
 .toolbody .temperature-readout svg {background:repeating-linear-gradient(to right,transparent 0 19px,#7699ab16 19px 20px);}
 @media(pointer:coarse),(max-width:800px), (max-width:1000px) and (max-height:500px) {
-  #studio .toolbody :is(.simulation-button,.choice-strip button),.workspace-list .workspace-menu {min-width:44px;min-height:44px;}
-  #studio .toolbody .value-control input[type=range], #studio .toolbody .interval-track {min-height:44px;}
+  #studio .toolbody :is(.simulation-button,.choice-strip button),.workspace-list .workspace-menu {min-width:var(--touch-target);min-height:var(--touch-target);}
+  #studio .toolbody .value-control input[type=range], #studio .toolbody .interval-track {min-height:var(--touch-target);}
   #studio .toolbody .interval-track > input {height:100%;}
-  #studio .toolbody :is(select,input[type=text],input[type=search],.workspace-open) {min-height:40px;}
+  #studio .toolbody :is(select,input[type=text],input[type=search],.workspace-open) {min-height:var(--touch-field);}
   #studio .control-row:has(.switch-input) {cursor:pointer;}
 }
 @media(max-width:800px), (max-width:1000px) and (max-height:500px) {
@@ -130,7 +132,7 @@
 @media(max-width:800px), (max-width:1000px) and (max-height:500px) {
   #studio #library {flex-direction:row;align-items:stretch;gap:0;}
   #library #nav {min-width:0;flex:1;}
-  #library #arrangements {display:flex;flex-direction:column;justify-content:center;min-width:48px;min-height:48px;padding:3px;border-left:1px solid var(--rule);}
+  #library #arrangements {display:flex;flex-direction:column;justify-content:center;min-width:48px;min-height:46px;padding:3px;border-left:1px solid var(--rule);}
 }
 .mapping-board .map-socket[aria-pressed=true] {color:#e8faff;border-color:#79a9b6;background:#23303c;}
 @media (max-width:800px), (max-width:1000px) and (max-height:500px) {

@@ -1,5 +1,8 @@
 :root {
   color-scheme: dark;
+  /* iOS Safari enlarges text in landscape unless the page keeps its authored sizes. */
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
   font:
     13px/1.45 -apple-system,
     BlinkMacSystemFont,

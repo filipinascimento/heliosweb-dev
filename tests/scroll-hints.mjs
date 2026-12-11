@@ -33,10 +33,15 @@ try {
   assert.equal(await down.getAttribute('aria-hidden'), 'true');
 
   // The hint lies on the bottom edge of the scrolling area and leaves the header alone.
-  const [frame, band, chip] = await Promise.all([content.boundingBox(), down.boundingBox(), down.locator('span').boundingBox()]);
+  // Measure the area inside borders and scrollbars. A classic scrollbar stays uncovered.
+  const frame = await content.evaluate((el) => {
+    const box = el.getBoundingClientRect();
+    return { x: box.left + el.clientLeft, y: box.top + el.clientTop, width: el.clientWidth, height: el.clientHeight };
+  });
+  const [band, chip] = await Promise.all([down.boundingBox(), down.locator('span').boundingBox()]);
   assert.ok(Math.abs(band.y + band.height - (frame.y + frame.height)) <= 1 && band.y >= frame.y);
   assert.ok(Math.abs(band.x - frame.x) <= 1 && Math.abs(band.width - frame.width) <= 1);
-  assert.ok(chip.width >= 44 && chip.height >= 24 && chip.width < frame.width / 3, 'The pressable chip is a small region');
+  assert.ok(chip.width >= 40 && chip.height >= 20 && chip.width < frame.width / 3, 'The pressable chip is a small region');
 
   // Pressing it scrolls most of a page, keeps focus in the field and reveals the way back.
   const search = panel.getByPlaceholder('Find attribute');
@@ -71,6 +76,10 @@ try {
     };
   });
   assert.ok(tools.sizes.length >= 6 && tools.sizes.every(([width, height]) => width === 39 && height === 39), 'Phone tools are compact');
+  // Touch controls are a little larger than on a desktop, and well short of 44 px.
+  const touch = await panel.evaluate((box) => ['.module-head .pin', '.tabs button', '.module-content input']
+    .map((selector) => Math.round(box.querySelector(selector).getBoundingClientRect().height)));
+  assert.deepEqual(touch, [36, 36, 34]);
   assert.equal(tools.corner, 43);
   assert.match(tools.blur, /blur\(/);
   assert.equal(tools.blur, tools.panelBlur, 'The toolbar uses the panel blur');

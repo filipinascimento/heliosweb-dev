@@ -153,7 +153,7 @@ try {
   const tabBox=await list.boundingBox();
   assert.ok(tabBox.y+tabBox.height<=head.y+head.height+1);
   const box = await edges.boundingBox();
-  assert.ok(box.width >= 44 && box.height >= 44);
+  assert.ok(box.width >= 36 && box.height >= 36);
   assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth),320);
   console.log(engine + ': tab fit, accessible navigation, captions, rail labels and phone targets passed.');
 } finally { await browser.close(); }

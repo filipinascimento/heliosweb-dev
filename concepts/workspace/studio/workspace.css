@@ -56,13 +56,13 @@ body:not(.nav-expanded) #document b {display:none}
 .tabs .illustrated-tab svg {width:15px;height:15px;flex:none}
 .module[data-key=style] .tabs {overflow-x:auto}
 @media(max-width:800px), (max-width:1000px) and (max-height:500px) {
-  #studio #library #document {flex:none;display:flex;flex-direction:column;justify-content:center;width:50px;min-height:48px;padding:3px 1px;gap:0;border:0;border-right:1px solid var(--rule);border-radius:0}
+  #studio #library #document {flex:none;display:flex;flex-direction:column;justify-content:center;width:50px;min-height:46px;padding:3px 1px;gap:0;border:0;border-right:1px solid var(--rule);border-radius:0}
   #studio #library #document b {display:none}
   #studio #library #document .switch-arrow {font-size:0}
   #studio #library #document .switch-arrow::before {content:'Library';font-size:11px}
   #studio #library #document[aria-expanded=true] .switch-arrow {transform:none}
-  .workspace-name input,.workspace-recovery,.helios-links a,#close-workspaces {min-height:44px}
-  #studio #library #save {display:flex;align-items:center;justify-content:center;flex-direction:column;gap:2px;min-width:48px;min-height:48px;padding:3px;margin:0;border:0;border-left:1px solid var(--rule);border-radius:0}
+  .workspace-name input,.workspace-recovery,.helios-links a,#close-workspaces {min-height:var(--touch-target)}
+  #studio #library #save {display:flex;align-items:center;justify-content:center;flex-direction:column;gap:2px;min-width:48px;min-height:46px;padding:3px;margin:0;border:0;border-left:1px solid var(--rule);border-radius:0}
 }
 .tabs {overflow-x:auto;scrollbar-width:thin}
 .module .tabs .illustrated-tab {white-space:nowrap;flex-shrink:0}
@@ -106,10 +106,4 @@ body:not(.nav-expanded) #document[aria-expanded=true] .switch-arrow {transform:n
   #studio #library :is(#document,#save,#arrangements,#nav button) {min-height:43px;padding-block:2px;}
   #studio #library #nav button {gap:1px;}
   #studio #library #nav svg {width:18px;height:18px;}
-}
-/* A phone canvas is small, so its tools stay compact in both orientations. */
-@media (max-width:800px), (max-width:1000px) and (max-height:500px) {
-  #studio .canvas-tools {--tool-size:43px;}
-  #studio .canvas-tool {width:39px;height:39px;min-width:39px;min-height:39px;padding:7px;}
-  #studio .canvas-tool-corner {padding:8px;}
 }

@@ -53,9 +53,8 @@ scrollHintStyles.replaceSync(`
   .scroll-hint[data-edge=right] svg { transform: rotate(-90deg); }
   :where([data-panel-surface=glass]) { --scroll-hint-scrim: rgb(12 14 18 / 62%); }
   @media (pointer: coarse) {
-    .scroll-hint[data-edge=up], .scroll-hint[data-edge=down] { height: 36px; }
-    .scroll-hint:is([data-edge=up], [data-edge=down]) > span { width: 56px; height: 26px; }
-    .scroll-hint:is([data-edge=left], [data-edge=right]) > span { height: min(100% - 6px, 44px); }
+    .scroll-hint[data-edge=up], .scroll-hint[data-edge=down] { height: 32px; }
+    .scroll-hint:is([data-edge=up], [data-edge=down]) > span { width: 48px; height: 22px; }
   }
 `);
 document.adoptedStyleSheets = [...document.adoptedStyleSheets, scrollHintStyles];

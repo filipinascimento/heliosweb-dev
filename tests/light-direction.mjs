@@ -121,7 +121,7 @@ async function exercise(viewport, mobile) {
   near(await vector(),expected);
   const bounds = await graphic.boundingBox();
   assert.ok(bounds.x >= 0 && bounds.x+bounds.width <=viewport.width+1, JSON.stringify(bounds));
-  if (mobile) assert.ok((await zTrack.boundingBox()).height>=44);
+  if (mobile) assert.ok((await zTrack.boundingBox()).height>=36);
   await page.evaluate(async () => {
     const { registerPanel } = await import('./panel-registry.js');
     registerPanel({id:'light-readout', name:'Light readout', group:'Scene', render({body,helios}) {

@@ -34,7 +34,7 @@ try {
     await openFile.click();
     await (await chooser).setFiles([]);
     assert.equal(await node.evaluate(el=>getComputedStyle(el).borderTopWidth),'0px');
-    if (width<=800) assert.ok([nodes,edges,open,save].every(b=>b.height>=44));
+    if (width<=800) assert.ok([nodes,edges,open,save].every(b=>b.height>=36));
     assert.ok(await panel.locator('.toolbody').evaluate(body=>body.scrollWidth<=body.clientWidth+1));
     if (process.env.REVIEW_DIR) {
       await mkdir(process.env.REVIEW_DIR,{recursive:true});

@@ -104,7 +104,7 @@ studio-map-board {
 }
 @media (pointer: coarse) {
   .mapping-board .map-socket {
-    min-height: 44px;
+    min-height: var(--touch-target);
   }
 
   .mapping-board .map-height-grip {
@@ -217,7 +217,7 @@ studio-map-board {
 @media (pointer: coarse) {
   .studio-palette .palette-item,
   .studio-palette .palette-trigger {
-    min-height: 44px;
+    min-height: var(--touch-target);
   }
 }
 
@@ -273,6 +273,6 @@ studio-map-board {
 }
 @media (pointer: coarse) {
   .mapping-board .map-socket .socket-jack {
-    flex-basis: 44px;
+    flex-basis: var(--touch-target);
   }
 }

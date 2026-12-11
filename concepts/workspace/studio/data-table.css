@@ -109,5 +109,5 @@
 }
 .network-count:is(:hover,:focus-visible) > strong {text-decoration:underline;text-underline-offset:3px;}
 @media(max-width:800px), (max-width:1000px) and (max-height:500px),(pointer:coarse) {
-  .network-count {min-height:44px;}
+  .network-count {min-height:var(--touch-target);}
 }
