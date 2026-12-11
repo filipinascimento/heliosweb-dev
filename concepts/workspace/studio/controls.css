@@ -171,3 +171,33 @@ studio-layout-monitor { display:block; margin:6px 0 2px; }
 @media(pointer:coarse),(max-width:800px),(max-width:1000px) and (max-height:500px) {
   .toolbody details.fold > summary {min-height:var(--touch-target);}
 }
+/* The mark of a setting that differs from its default. It sits in the margin beside its
+   row, so it takes no room from the label. */
+.control-row {
+  position: relative;
+}
+.setting-mark {
+  position: absolute;
+  left: -10px;
+  top: 50%;
+  translate: 0 -50%;
+  box-sizing: border-box;
+  width: 7px;
+  height: 7px;
+  border: 1px solid transparent;
+  border-radius: 50%;
+  visibility: hidden;
+}
+.setting-mark[data-state=changed] {
+  visibility: visible;
+  border-color: #d6e3ea;
+  background: #c3d2db;
+  cursor: pointer;
+}
+.setting-mark[data-state=changed]:hover,
+.setting-mark[data-state=changed]:focus-visible {
+  border-color: var(--cyan, #7de6dc);
+  background: var(--cyan, #7de6dc);
+  outline: none;
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--cyan, #7de6dc) 25%, transparent);
+}

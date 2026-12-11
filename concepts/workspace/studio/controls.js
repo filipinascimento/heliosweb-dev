@@ -8,7 +8,45 @@ export function createControls({ show, detach, openNetwork, onChange }) {
   const get = (key, fallback) => Object.hasOwn(values, key) ? values[key] : fallback;
   function set(key, value) {
     values[key] = value;
+    const shown = marks.get(key);
+    if (shown) shown.node.dataset.state = differs(key, shown.initial) ? 'changed' : 'default';
     onChange();
+  }
+  // A mark beside a setting shows that it differs from its default. Pressing the mark
+  // restores the default. Later a mark can hold a keyframe.
+  const defaults = new WeakMap();
+  const marks = new Map();
+  // A view may offer the live value as the default each time it is drawn. The default of a
+  // setting is the one it was first shown with in this workspace.
+  const baselines = new Map();
+  const differs = (key, initial) =>
+    Object.hasOwn(values, key) && String(values[key]).toLowerCase() !== String(initial ?? '').toLowerCase();
+  function tracked(control, key, initial, restore) {
+    if (!baselines.has(key)) baselines.set(key, initial);
+    defaults.set(control, { key, initial: baselines.get(key), restore });
+    return control;
+  }
+  function mark(control) {
+    const setting = defaults.get(control);
+    if (!setting) return null;
+    const node = el('span', null, 'setting-mark');
+    node.setAttribute('role', 'button');
+    node.tabIndex = 0;
+    node.title = 'Changed from the default · Restore the default';
+    node.setAttribute('aria-label', 'Restore the default');
+    node.dataset.state = differs(setting.key, setting.initial) ? 'changed' : 'default';
+    // Inside a label a press would also reach the labelled control.
+    const press = (event) => {
+      event.preventDefault();
+      event.stopPropagation();
+      setting.restore(setting.initial);
+    };
+    node.addEventListener('click', press);
+    node.addEventListener('keydown', (event) => {
+      if (event.key === 'Enter' || event.key === ' ') press(event);
+    });
+    marks.set(setting.key, { node, initial: setting.initial });
+    return node;
   }
   function field(type, key, initial, options = {}) {
     const input = el('input');
@@ -27,7 +65,11 @@ export function createControls({ show, detach, openNetwork, onChange }) {
       }
       set(key, type === 'number' ? input.valueAsNumber : input.value);
     };
-    return input;
+    return tracked(input, key, initial, (value) => {
+      input.value = value ?? '';
+      input.dispatchEvent(new Event('input', { bubbles: true }));
+      input.dispatchEvent(new Event('change', { bubbles: true }));
+    });
   }
 
   function numberRange(input, limits, name, constrain = value => value) {
@@ -177,7 +219,10 @@ export function createControls({ show, detach, openNetwork, onChange }) {
     const saved = get(key, initial);
     if ([...input.options].some(option => option.value === String(saved))) input.value = saved;
     input.onchange = () => { set(key, input.value); change?.(input.value); };
-    return input;
+    return tracked(input, key, initial, (value) => {
+      input.value = value;
+      input.dispatchEvent(new Event('change', { bubbles: true }));
+    });
   }
   function toggle(key, initial, change) {
     const input = el('input', null, 'switch-input');
@@ -185,7 +230,9 @@ export function createControls({ show, detach, openNetwork, onChange }) {
     input.setAttribute('role', 'switch');
     input.checked = !!get(key, initial);
     input.onchange = () => { set(key, input.checked); change?.(input.checked); };
-    return input;
+    return tracked(input, key, !!initial, (value) => {
+      if (input.checked !== !!value) input.click();
+    });
   }
   /** One switch with two named states. Keep the option values in the saved workspace. */
   function modeSwitch(key, options, initial, change) {
@@ -245,6 +292,7 @@ export function createControls({ show, detach, openNetwork, onChange }) {
         select(event.key === 'ArrowLeft' || event.key === 'Home' ? off[0] : on[0]);
       }
     };
+    tracked(control, key, initial === on[0] ? on[0] : off[0], (value) => select(value));
     return control;
   }
 
@@ -315,11 +363,17 @@ export function createControls({ show, detach, openNetwork, onChange }) {
       line.append(choice);
     });
     sync();
-    return line;
+    const usual = Math.max(0, choices.findIndex(([value]) => value === initial));
+    return tracked(line, key, choices[usual][0], (value) => {
+      const index = choices.findIndex(([choice]) => choice === value);
+      if (index >= 0) choose(index);
+    });
   }
   function row(label, control) {
     const node = el('div', null, 'control-row');
     const caption = el('span', label);
+    const sign = mark(control);
+    if (sign) caption.prepend(sign);
     if (control.type === 'number' && numericOptions.has(control)) {
       const slider = numberRange(control, numericOptions.get(control), label);
       if (slider) {
@@ -368,6 +422,6 @@ export function createControls({ show, detach, openNetwork, onChange }) {
     color: (key, initial) => field('color',key,initial),
     text: (key, initial) => field('text',key,initial),
     snapshot: () => ({...values}),
-    restore(saved) { values = Object.assign(Object.create(null), saved); parts.clear(); },
+    restore(saved) { values = Object.assign(Object.create(null), saved); parts.clear(); baselines.clear(); marks.clear(); },
   };
 }

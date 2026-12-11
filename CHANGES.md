@@ -2,6 +2,8 @@
 
 ## Studio workspace prototype
 
+A setting that differs from its default carries a small filled circle in the margin beside its row, as in the Helios Web app. Pressing the circle restores the default. The default of a setting is the value it was first shown with in the workspace. This is a first version: number, colour and text fields, menus, switches and choice strips have marks. Ranges with two ends, the mapper and whole sections do not yet. The marks are meant to hold keyframes later.
+
 In the mapper a connector has no colour until it is connected. A connection gives its line and both of its connectors one colour, and each line has its own. An attribute that feeds several visuals shows the colours of all its lines. Attribute connectors used to carry a colour of their own and visual connectors a coloured ring, connected or not.
 
 The scroll tracks of the mapper's two lists sit in the cable gutter between them, as in the Network Workbench. The connectors are inset from the tracks, so a scroll thumb no longer covers them.

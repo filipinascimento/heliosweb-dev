@@ -36,6 +36,7 @@ Studio is a working mockup for the Helios app and for developers who embed indiv
 | 2026-12-11 | Every mapper connector had a colour, connected or not, so colour said nothing about connections. | A connector is plain until connected. The line and both of its connectors share one colour, each line has its own, and an attribute with several lines shows them all. |
 | 2026-12-11 | The scroll thumb of the attribute list covered its connectors. | Put both scroll tracks in the cable gutter and inset the connectors, as the Network Workbench does. |
 | 2026-12-11 | Layout and camera shared a panel without belonging together. | Camera is a view of the scene panel. Layout has its own panel. Camera can become a panel of its own when it gains more features. |
+| 2026-12-11 | Nothing showed which settings had been changed, and there was no way back to a default. The Helios Web app marks each changed setting with a circle that resets it. | Mark a changed setting with a filled circle in the margin beside its row and restore the default when it is pressed. Keep the mark out of the label column so labels do not wrap. Sections, two-ended ranges and the mapper are not marked yet. A mark is the planned place for a keyframe. |
 
 ## Applying the decisions
 
