@@ -35,22 +35,42 @@ try {
   assert.ok((await box.locator('.setting-mark').count()) > 5);
   assert.deepEqual(await changed(), []);
   assert.equal(await mark('Blend nodes').isVisible(), false);
+  const labels = () =>
+    box.locator('.control-row > span:first-child').evaluateAll((captions) =>
+      captions.map((caption) => {
+        const rect = caption.getBoundingClientRect();
+        return [Math.round(rect.left), Math.round(rect.top), Math.round(rect.width), Math.round(rect.height)].join(' ');
+      }),
+    );
+  const before = await labels();
   const usual = { sampling: await sampling.inputValue(), exponent: await exponent.inputValue() };
   assert.equal(await blend.isChecked(), false);
 
-  // Changing a setting shows its mark, in the margin beside its row.
+  // Changing a setting shows its mark after the label, before the control. The label keeps
+  // its place.
   await sampling.selectOption({ index: 2 });
   await blend.click();
   await exponent.fill('0.6');
   await exponent.press('Enter');
   assert.deepEqual(await changed(), ['Supersampling', 'Semantic zoom exponent', 'Blend nodes']);
-  const place = await mark('Blend nodes').evaluate((node) => {
-    const dot = node.getBoundingClientRect();
-    const row = node.closest('.control-row').getBoundingClientRect();
-    const content = node.closest('.module-content').getBoundingClientRect();
-    return { beside: dot.right <= row.left, inside: dot.left >= content.left, level: dot.top >= row.top && dot.bottom <= row.bottom };
-  });
-  assert.deepEqual(place, { beside: true, inside: true, level: true });
+  assert.deepEqual(await labels(), before, 'no label moves when a mark appears');
+  for (const label of ['Blend nodes', 'Semantic zoom exponent', 'Supersampling']) {
+    const place = await mark(label).evaluate((node) => {
+      const dot = node.getBoundingClientRect();
+      const row = node.closest('.control-row');
+      const text = document.createRange();
+      text.selectNodeContents(node.parentElement.firstChild);
+      const words = text.getBoundingClientRect();
+      const control = node.parentElement.nextElementSibling.getBoundingClientRect();
+      const frame = row.getBoundingClientRect();
+      return {
+        afterLabel: dot.left >= words.right + 2,
+        beforeControl: dot.right <= control.left - 2,
+        level: dot.top >= frame.top && dot.bottom <= frame.bottom,
+      };
+    });
+    assert.deepEqual(place, { afterLabel: true, beforeControl: true, level: true }, label);
+  }
 
   // The marks stay with their settings when the view is drawn again.
   await box.getByRole('tab', { name: 'Scene', exact: true }).click();

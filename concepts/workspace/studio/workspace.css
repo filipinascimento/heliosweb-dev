@@ -35,7 +35,11 @@
 body:not(.nav-expanded) #document b {display:none}
 #document[aria-expanded=true] .switch-arrow {transform:rotate(180deg)}
 #workspace-drawer,.helios-links {box-sizing:border-box;margin:0;position:fixed;inset:auto;background:var(--surface,#19222d);color:inherit;border:1px solid #4c5e6a;border-radius:7px;box-shadow:0 8px 24px #0006}
-#workspace-drawer {width:min(300px,calc(100vw - 12px));max-height:75dvh;padding:0 10px 8px;overflow:auto}
+#workspace-drawer {width:min(300px,calc(100vw - 12px));max-height:75dvh;padding:0 10px 8px;overflow:hidden}
+/* The heading stays in place and the list of workspaces scrolls under it. */
+#workspace-drawer:popover-open {display:flex;flex-direction:column}
+#workspace-drawer > header {flex:none}
+#workspace-list {min-height:0;overflow-y:auto;overscroll-behavior:contain}
 #workspace-drawer header {display:flex;align-items:center;justify-content:space-between;gap:8px}
 #workspace-drawer h2 {font:600 15px system-ui;margin:10px 0}
 #close-workspaces {width:36px;height:36px;font-size:19px}

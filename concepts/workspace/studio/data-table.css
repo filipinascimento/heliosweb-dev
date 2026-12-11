@@ -67,6 +67,35 @@
 :is(#top,#bottom) .sheet-viewport {
   height: min(var(--sheet-height), 23dvh);
 }
+/* A panel with a table gives the table the height that is left, so the table is the only
+   part that scrolls. A panel with a chosen height is filled by its table. */
+@media (min-width:801px) and (min-height:501px), (min-width:1001px) {
+  .module-content:has(> .toolbody > .sheet-viewport) {
+    display: flex;
+    flex-direction: column;
+  }
+  .toolbody:has(> .sheet-viewport) {
+    display: flex;
+    flex-direction: column;
+    flex: 0 1 auto;
+    min-height: 0;
+  }
+  .toolbody > :is(.sheet-tools, .sheet-footer) {
+    flex: none;
+  }
+  .toolbody > .sheet-viewport {
+    flex: 0 1 auto;
+    min-height: min(var(--sheet-height, 0px), 84px);
+  }
+  .floating[data-sized] .toolbody:has(> .sheet-viewport) {
+    flex: 1 1 auto;
+  }
+  .floating[data-sized] .toolbody > .sheet-viewport {
+    flex: 1 1 0;
+    height: auto;
+    max-height: none;
+  }
+}
 @media (max-width:800px), (max-width:1000px) and (max-height:500px) {
   .sheet-viewport {
     height: min(var(--sheet-height), 23dvh);

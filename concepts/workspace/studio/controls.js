@@ -373,7 +373,7 @@ export function createControls({ show, detach, openNetwork, onChange }) {
     const node = el('div', null, 'control-row');
     const caption = el('span', label);
     const sign = mark(control);
-    if (sign) caption.prepend(sign);
+    if (sign) caption.append(sign);
     if (control.type === 'number' && numericOptions.has(control)) {
       const slider = numberRange(control, numericOptions.get(control), label);
       if (slider) {

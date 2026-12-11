@@ -171,19 +171,19 @@ studio-layout-monitor { display:block; margin:6px 0 2px; }
 @media(pointer:coarse),(max-width:800px),(max-width:1000px) and (max-height:500px) {
   .toolbody details.fold > summary {min-height:var(--touch-target);}
 }
-/* The mark of a setting that differs from its default. It sits in the margin beside its
-   row, so it takes no room from the label. */
+/* The mark of a setting that differs from its default. It follows the label, in the space
+   before the control, as in the Helios Web app. Its margins cancel its width, so a label
+   keeps its lines when the mark appears. */
 .control-row {
-  position: relative;
+  column-gap: 14px;
 }
 .setting-mark {
-  position: absolute;
-  left: -10px;
-  top: 50%;
-  translate: 0 -50%;
+  display: inline-block;
   box-sizing: border-box;
   width: 7px;
   height: 7px;
+  margin-inline: 3.5px -10.5px;
+  vertical-align: middle;
   border: 1px solid transparent;
   border-radius: 50%;
   visibility: hidden;

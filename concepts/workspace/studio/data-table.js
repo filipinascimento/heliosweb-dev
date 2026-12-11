@@ -162,6 +162,8 @@ export function mountDataTable(body, tab, h, { signal, inspect, inspectField }) 
     const trackHeight = Math.min(MAX_TRACK, logicalHeight);
     track.style.height = trackHeight + 'px';
     viewport.style.setProperty('--sheet-height', trackHeight + 'px');
+    // The header stays over the first rows. Scrolling and the scroll hints start below it.
+    viewport.style.scrollPaddingTop = headerHeight + 'px';
     // Native scrollTop is relative to a bounded track. Large thumb jumps map proportionally.
     // For nearby scrolling we advance one logical pixel per pixel and occasionally rebase.
     const height = viewport.clientHeight;

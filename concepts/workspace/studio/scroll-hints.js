@@ -52,6 +52,8 @@ scrollHintStyles.replaceSync(`
   .scroll-hint[data-edge=left] svg { transform: rotate(90deg); }
   .scroll-hint[data-edge=right] svg { transform: rotate(-90deg); }
   :where([data-panel-surface=glass]) { --scroll-hint-scrim: rgb(12 14 18 / 62%); }
+  /* The hints of the regions inside a panel lie in a layer that scrolls with the panel. */
+  .inner-scroll-hints { position: relative; width: 0; height: 0; flex: none; }
   @media (pointer: coarse) {
     .scroll-hint[data-edge=up], .scroll-hint[data-edge=down] { height: 32px; }
     .scroll-hint:is([data-edge=up], [data-edge=down]) > span { width: 48px; height: 22px; }
@@ -115,7 +117,7 @@ export function mountScrollHints(scroller, {
       left: Math.abs(scrollLeft) > 1,
       right: Math.abs(scrollLeft) + clientWidth < scrollWidth - 1,
     };
-    let frameBox, hostBox;
+    let frameBox, hostBox, covered;
     for (const axis of axes) {
       for (const edge of edges[axis]) {
         const visible = shown && more[edge];
@@ -127,9 +129,11 @@ export function mountScrollHints(scroller, {
         hostBox ??= host.getBoundingClientRect();
         const left = frameBox.left + scroller.clientLeft - hostBox.left - host.clientLeft;
         const top = frameBox.top + scroller.clientTop - hostBox.top - host.clientTop;
+        // A region declares what a sticky header covers with scroll-padding.
+        covered ??= parseFloat(getComputedStyle(scroller).scrollPaddingTop) || 0;
         const style = element.style;
         style.left = (edge === 'right' ? left + clientWidth : left) + 'px';
-        style.top = (edge === 'down' ? top + clientHeight : top) + 'px';
+        style.top = (edge === 'down' ? top + clientHeight : edge === 'up' ? top + covered : top) + 'px';
         if (axis === 'y') style.width = clientWidth + 'px';
         else style.height = clientHeight + 'px';
       }
@@ -156,6 +160,58 @@ export function mountScrollHints(scroller, {
       scroller.removeEventListener('scroll', schedule);
       for (const element of hints.values()) element.remove();
       hints.clear();
+    },
+  };
+}
+
+// Every region that scrolls inside `root` gets its own hints: a table, a list of fields,
+// a palette list. Regions are found by their computed overflow, so a new view needs no
+// registration. Native fields keep their own scrolling.
+export function mountInnerScrollHints(root) {
+  const layer = document.createElement('div');
+  layer.className = 'inner-scroll-hints';
+  const mounted = new Map();
+  const scrolls = (value) => value === 'auto' || value === 'scroll';
+  let frame = 0;
+
+  function scan() {
+    frame = 0;
+    for (const [scroller, hints] of mounted) {
+      if (root.contains(scroller)) continue;
+      hints.release();
+      mounted.delete(scroller);
+    }
+    if (layer.parentElement !== root) root.append(layer);
+    for (const element of root.querySelectorAll('*')) {
+      if (mounted.has(element) || layer.contains(element) || element.matches('textarea, select, input')) continue;
+      const style = getComputedStyle(element);
+      const axes = [scrolls(style.overflowY) && 'y', scrolls(style.overflowX) && 'x'].filter(Boolean);
+      if (axes.length) mounted.set(element, mountScrollHints(element, { host: layer, axes }));
+    }
+  }
+  function schedule() {
+    frame ||= requestAnimationFrame(scan);
+  }
+  // Rows drawn inside a known region, and the hints themselves, add no region.
+  function outside(node) {
+    for (let at = node; at && at !== root; at = at.parentElement) {
+      if (at === layer || mounted.has(at)) return false;
+    }
+    return true;
+  }
+  const changes = new MutationObserver((records) => {
+    if (records.some((record) => outside(record.target))) schedule();
+  });
+  changes.observe(root, { childList: true, subtree: true });
+  schedule();
+  return {
+    refresh: schedule,
+    release() {
+      changes.disconnect();
+      cancelAnimationFrame(frame);
+      for (const hints of mounted.values()) hints.release();
+      mounted.clear();
+      layer.remove();
     },
   };
 }

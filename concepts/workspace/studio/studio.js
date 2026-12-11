@@ -14,7 +14,7 @@ import { enablePanelDragging } from './panel-drag.js';
 import { enableFloatResizing } from './float-resize.js';
 import { mountDockResizers, horizontalDock, dockLimits } from './dock-resize.js';
 import { mountPhoneSheet } from './phone-sheet.js';
-import { mountScrollHints } from './scroll-hints.js';
+import { mountInnerScrollHints, mountScrollHints } from './scroll-hints.js';
 import { createRowEnds } from './row-ends.js';
 import { setupPanelSurface } from './panel-surface.js';
 import { mountCanvasTools } from './canvas-tools.js';
@@ -500,7 +500,11 @@ function openPanel(key, tab) {
       tabs.append(b);
     }
     p.releaseTabs = mountAdaptiveTabs(tabs);
-    p.hints = [mountScrollHints(content, { host: box }), mountScrollHints(tabs, { host: box, axes: ['x'] })];
+    p.hints = [
+      mountScrollHints(content, { host: box }),
+      mountScrollHints(tabs, { host: box, axes: ['x'] }),
+      mountInnerScrollHints(content),
+    ];
   }
   const remembered = tab || p.tab || placements.get(key)?.tab;
   const resolved = spec.resolveTab ? spec.resolveTab(remembered,controls) : remembered;
@@ -640,6 +644,8 @@ window.addEventListener('studio:storage-upgrade-blocked',()=>{
 function configureWorkspaceDrawer() {
   const trigger = $('document'), drawer = $('workspace-drawer');
   trigger.popoverTargetElement = drawer;
+  const drawerHints = mountScrollHints($('workspace-list'), { host: drawer, axes: ['y'] });
+  drawer.addEventListener('toggle', () => drawerHints.refresh());
   const position = () => {
     const rect = trigger.getBoundingClientRect();
     if (!desktopLayout.matches) {

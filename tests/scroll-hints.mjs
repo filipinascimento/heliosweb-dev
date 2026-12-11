@@ -25,8 +25,9 @@ try {
   const content = panel.locator('.module-content');
   await panel.locator('.module-head[data-tab-layout]').waitFor();
   const scroll = () => content.evaluate((el) => ({ top: el.scrollTop, page: el.clientHeight, range: el.scrollHeight - el.clientHeight }));
-  const down = panel.locator(shown + '[data-edge=down]');
-  const up = panel.locator(shown + '[data-edge=up]');
+  // The panel's own hints are its children. The lists inside it have theirs in a layer.
+  const down = panel.locator(':scope > ' + shown + '[data-edge=down]');
+  const up = panel.locator(':scope > ' + shown + '[data-edge=up]');
   await down.waitFor();
   assert.ok((await scroll()).range > 40, 'The mapping board is taller than its sheet');
   assert.equal(await up.count(), 0);
@@ -53,7 +54,7 @@ try {
   assert.ok(await search.evaluate((el) => el === document.activeElement), 'The field keeps focus');
   await up.waitFor();
   await content.evaluate((el) => { el.scrollTop = el.scrollHeight; });
-  await page.waitForFunction((root) => !root.querySelector('.scroll-hint[data-edge=down]:not([hidden])'), await panel.elementHandle());
+  await page.waitForFunction((root) => !root.querySelector(':scope > .scroll-hint[data-edge=down]:not([hidden])'), await panel.elementHandle());
   const end = (await scroll()).top;
   await up.locator('span').click();
   await page.waitForFunction(({ el, end }) => el.scrollTop < end, { el: await content.elementHandle(), end });
