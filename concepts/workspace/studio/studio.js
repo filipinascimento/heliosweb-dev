@@ -247,10 +247,6 @@ function setPinned(p, value) {
   p.pin.title = value ? 'Unpin panel' : 'Keep panel open';
 }
 function place(p, dock, x, y) {
-  if (p.dock !== dock) {
-    p.box.style.removeProperty('--stack-slot');
-    delete p.box.dataset.stackSide;
-  }
   p.dock = ['left', 'right', 'top', 'bottom', 'float'].includes(dock) ? dock : 'right';
   p.box.classList.toggle('floating', p.dock === 'float');
   p.box.dataset.dock = p.dock;
@@ -443,8 +439,6 @@ function openPanel(key, tab) {
     sizeSheet.setAttribute('aria-label', 'Change sheet height');
     const identity = el('div', null, 'panel-identity');
     const title = el('h1', spec.name);
-    title.dataset.full = spec.name;
-    title.dataset.short = key === 'workspace' ? spec.name : spec.shortName || spec.name;
     title.title = spec.name;
     title.setAttribute('aria-label', spec.name);
     identity.append(panelIcon(key), title);
@@ -859,6 +853,7 @@ async function start() {
   });
   const updateInsets = () => {
     measureDockSlots($('studio'), desktop.matches);
+    if (desktop.matches) rowEnds.updateOverlap();
     const gap = 8;
     const extent = id => desktop.matches ? $(id).getBoundingClientRect().width : 0;
     const right = extent('right'), left = extent('left');

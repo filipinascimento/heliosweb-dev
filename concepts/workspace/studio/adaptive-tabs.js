@@ -1,9 +1,11 @@
+import { desktopLayout } from './workspace-layout.js';
+
 // The label decision uses the rendered buttons, including glyphs, gaps, font and touch padding.
 export function mountAdaptiveTabs(list) {
   if (list.hidden) return;
   const tabs = [...list.children];
   const head = list.parentElement;
-  const title = head.querySelector('h1');
+  const panel = head.closest('.module');
   const events = new AbortController();
   const options = { signal: events.signal };
   let tip, anchor, hovered, focused;
@@ -40,23 +42,17 @@ export function mountAdaptiveTabs(list) {
     }
     // Try real header contents at their intrinsic size. Host tabs may use custom
     // labels, optional icons, localized names or a different number of actions.
-    head.dataset.tabLayout = 'inline';
-    delete head.dataset.shortTitle;
-    title.textContent = title.dataset.full;
+    const horizontal = desktopLayout.matches && panel.matches('[data-dock=top],[data-dock=bottom]')
+      && head.clientWidth >= 580;
+    head.dataset.tabLayout = horizontal ? 'inline' : 'stacked';
     list.removeAttribute('data-icons-only');
-    if (head.scrollWidth > head.clientWidth) {
+    if (horizontal && head.scrollWidth > head.clientWidth) {
       list.setAttribute('data-icons-only', '');
-      if (head.scrollWidth > head.clientWidth) {
-        title.textContent = title.dataset.short;
-        head.dataset.shortTitle = '';
-        if (head.scrollWidth > head.clientWidth) {
-          head.dataset.tabLayout = 'stacked';
-          delete head.dataset.shortTitle;
-          title.textContent = title.dataset.full;
-          list.removeAttribute('data-icons-only');
-          list.toggleAttribute('data-icons-only', list.scrollWidth > list.clientWidth);
-        }
-      }
+      if (head.scrollWidth > head.clientWidth) head.dataset.tabLayout = 'stacked';
+    }
+    if (head.dataset.tabLayout === 'stacked') {
+      list.removeAttribute('data-icons-only');
+      list.toggleAttribute('data-icons-only', list.scrollWidth > list.clientWidth);
     }
     dismiss();
     showCaption();
@@ -78,7 +74,10 @@ export function mountAdaptiveTabs(list) {
       requestFit();
     }
   });
-  observer.observe(head.closest('.module'));
+  observer.observe(panel);
+  const placement = new MutationObserver(requestFit);
+  placement.observe(panel, {attributes:true, attributeFilter:['data-dock']});
+  desktopLayout.addEventListener('change', requestFit, options);
   const touchLayout = matchMedia('(pointer:coarse), (max-width:800px), (max-width:1000px) and (max-height:500px)');
   touchLayout.addEventListener('change', requestFit, options);
   document.fonts.addEventListener('loadingdone', requestFit, options);
@@ -113,6 +112,7 @@ export function mountAdaptiveTabs(list) {
   fit();
   return () => {
     observer.disconnect();
+    placement.disconnect();
     cancelAnimationFrame(frame);
     events.abort();
     dismiss();

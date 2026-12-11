@@ -12,11 +12,25 @@ export function createRowEnds(studio, onChange) {
       .find((item) => item.row === row && item.side === side)
       ?.grip.setAttribute('aria-pressed', String(across));
   }
-  function bounds(row) {
+  function overlapsBottom(side, bottomTop) {
+    const dock = studio.querySelector('#' + side);
+    return dock.childElementCount > 0 && dock.getBoundingClientRect().bottom > bottomTop + 0.5;
+  }
+  function updateOverlap() {
+    const bottom = studio.querySelector('#bottom');
+    const top = bottom.getBoundingClientRect().top;
+    for (const side of sides) {
+      studio.toggleAttribute('data-bottom-overlaps-' + side,
+        bottom.childElementCount > 0 && overlapsBottom(side, top));
+    }
+  }
+  function bounds(row, height) {
     const canvas = studio.querySelector('#canvas-area').getBoundingClientRect();
-    const left = canvas.left + (state[row].left ? 0 : studio.querySelector('#left').offsetWidth);
-    const right =
-      canvas.right - (state[row].right ? 0 : studio.querySelector('#right').offsetWidth);
+    const bottomTop = studio.getBoundingClientRect().bottom - height;
+    const inset = side => !state[row][side] && (row === 'top' || overlapsBottom(side, bottomTop))
+      ? studio.querySelector('#' + side).offsetWidth : 0;
+    const left = canvas.left + inset('left');
+    const right = canvas.right - inset('right');
     return { left, right, width: right - left };
   }
 
@@ -29,7 +43,7 @@ export function createRowEnds(studio, onChange) {
       grip.type = 'button';
       grip.className = 'row-end';
       grip.dataset.side = side;
-      const label = 'Extend ' + row + ' row across ' + side + ' dock';
+      const label = 'Give ' + row + ' row priority over ' + side + ' dock';
       grip.setAttribute('aria-label', label);
       grip.title = label + ' · drag or click';
       controls.push({ row, side, grip });
@@ -82,7 +96,7 @@ export function createRowEnds(studio, onChange) {
     studio.append(pair);
   }
   return {
-    bounds,
+    bounds, updateOverlap,
     snapshot: () => structuredClone(state),
     restore(saved) {
       for (const row of rows)
@@ -100,7 +114,7 @@ export function createRowEnds(studio, onChange) {
           set(row, side, input.checked);
           onChange();
         };
-        label.append('Extend across ' + side + ' dock', input);
+        label.append('Priority over ' + side + ' dock', input);
         return label;
       });
     },

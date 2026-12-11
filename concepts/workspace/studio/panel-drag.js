@@ -105,12 +105,12 @@ export function enablePanelDragging(panel, header, { place, commit, focus, rowBo
       const last = children.at(-1)?.getBoundingClientRect();
       const hostBox = host.getBoundingClientRect();
       const available = document.getElementById('canvas-area').getBoundingClientRect();
-      const row = horizontal ? rowBounds(side) : null;
-      const width = horizontal ? row.width : Math.min(panel.width, available.width * .42,
-        innerWidth <= 1180 ? innerWidth * .29 : Infinity);
       const height = horizontal
         ? hostBox.height || Math.min(panel.box.scrollHeight, parseFloat(host.style.getPropertyValue('--row-height')) || innerHeight * .34, innerHeight * .5)
         : Math.min(panel.box.offsetHeight, available.height);
+      const row = horizontal ? rowBounds(side, height) : null;
+      const width = horizontal ? row.width : Math.min(panel.width, available.width * .42,
+        innerWidth <= 1180 ? innerWidth * .29 : Infinity);
       // An empty bottom dock spans the graph. An occupied dock shows its insertion seam.
       const left = horizontal
         ? (next?.left ?? (last ? last.right - 4 : row.left))

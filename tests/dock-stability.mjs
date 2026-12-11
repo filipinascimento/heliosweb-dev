@@ -43,22 +43,29 @@ try {
     assert.deepEqual(await bounds('#bottom'),row,'default row dimensions on '+name);
     assert.deepEqual(await bounds('#graph canvas'),graph,'camera viewport on '+name);
   }
-  await page.getByRole('button',{name:'Extend bottom row across right dock'}).click();
+  await page.getByRole('button',{name:'Give bottom row priority over right dock'}).click();
   await settled();
   const end = await bounds('#bottom');
-  assert.ok(end.x+end.width<1200);
-  assert.equal(await page.evaluate(y=>!!document.elementFromPoint(1260,y)?.closest('#graph'),end.y+8),true);
+  assert.equal(end.x+end.width,1300,'The bottom row uses a vacant corner even with side priority');
+  assert.equal(await page.evaluate(y=>!!document.elementFromPoint(1260,y)?.closest('#bottom'),end.y+8),true);
 
   await nav('scene');
   await place('scene','right');
-  await page.waitForFunction(()=>document.querySelectorAll('#right > [data-stack-side=right]').length>=2);
+  await settled();
   const headers = () => page.locator('#right > .module > .module-head').evaluateAll(
     items=>items.map(item=>item.getBoundingClientRect().top));
+  const initial = await headers();
+  await tab('explore','Interaction styles');
+  const expanded = await headers();
+  assert.equal(expanded[0], initial[0]);
+  assert.ok(expanded[1] > initial[1]+40,'The upper panel grows when switching to a longer tab');
+  await tab('explore','Inspector');
+  assert.deepEqual(await headers(),initial);
+  await tab('scene','Rendering');
+  await tab('explore','Interaction styles');
+  await page.setViewportSize({width:1300,height:540});
+  await settled();
   const anchors = await headers();
-  for (const [key,name] of [['explore','Filters'],['scene','Rendering'],['explore','Interaction styles']]) {
-    await tab(key,name);
-    assert.deepEqual(await headers(),anchors);
-  }
   const body = panel('explore').locator('.module-content');
   await body.evaluate(n=>n.scrollTop=n.scrollHeight);
   const before = await body.evaluate(n=>n.scrollTop);
@@ -118,7 +125,7 @@ try {
   await place('glass-test','right');
   await place('data','above graph');
   await tab('data','Nodes');
-  await page.getByRole('button',{name:'Extend top row across right dock'}).click();
+  await page.getByRole('button',{name:'Give top row priority over right dock'}).click();
   await settled();
   const upper=await bounds('#top'), narrow=await bounds('#right');
   assert.ok(narrow.y+narrow.height+4<upper.y+upper.height);

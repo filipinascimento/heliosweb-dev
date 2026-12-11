@@ -32,7 +32,7 @@ try {
     assert.equal(result.glyph,18);
   }
   await assertFullStrip(inspectorList);
-  assert.equal(await inspector.locator('.module-head').getAttribute('data-tab-layout'),'inline');
+  assert.equal(await inspector.locator('.module-head').getAttribute('data-tab-layout'),'stacked');
   await rail.getByRole('button', {name:'Mapping & style'}).click();
   const panel = page.locator('.module[data-key=style]');
   const list = panel.getByRole('tablist');
@@ -44,7 +44,7 @@ try {
     await panel.evaluate((p,w) => { p.style.width = w+'px'; }, width);
     await page.waitForFunction(({width,layout,compact}) => {
       const p=document.querySelector('.module[data-key=style]'), h=p.querySelector('.module-head'), t=h.querySelector('[role=tablist]');
-      return Math.abs(p.clientWidth-width)<5 && h.scrollWidth<=h.clientWidth+1
+      return Math.abs(p.clientWidth-width)<5 && h.scrollWidth<=h.clientWidth+1 && t.scrollWidth<=t.clientWidth+1
         && (layout == null || h.dataset.tabLayout===layout)
         && (compact == null || t.hasAttribute('data-icons-only')===compact);
     },{width,layout,compact});
@@ -65,13 +65,11 @@ try {
     assert.equal(await tabs.nth(0).locator('span').isVisible(), !iconsOnly);
     assert.ok(await panel.getByRole('heading',{name:'Mapping & style',exact:true}).isVisible());
   }
-  await resize(710,'inline',false);
-  await resize(390,'inline',true);
-  // At this width the short title fits on some system fonts. Check the
-  // actual header geometry in either arrangement.
-  await resize(322,null,null);
+  await resize(710,'stacked',false);
+  await resize(390,'stacked',null);
+  await resize(322,'stacked',null);
   await resize(240,'stacked',true);
-  await resize(390,'inline',true);
+  await resize(255,'stacked',true);
   const edges = list.getByRole('tab',{name:'Edges'});
   await edges.hover();
   assert.equal(await page.getByRole('tooltip').innerText(),'Edges');
@@ -85,7 +83,7 @@ try {
   await page.keyboard.press('End');
   assert.equal(await list.getByRole('tab',{name:'Legends'}).getAttribute('tabindex'),'0');
   await page.keyboard.press('Home');
-  await resize(710,'inline',false);
+  await resize(710,'stacked',false);
   assert.equal(await page.getByRole('tooltip').count(),0);
   // The same header follows the panel onto a wide horizontal dock.
   await panel.getByRole('button',{name:'Arrange Mapping & style'}).click();
@@ -96,6 +94,10 @@ try {
   });
   await panel.getByRole('button',{name:'Arrange Mapping & style'}).click();
   await page.getByRole('button',{name:'Attach right',exact:true}).click();
+  await page.waitForFunction(() => document.querySelector('#right .module[data-key=style] .module-head')?.dataset.tabLayout === 'stacked');
+  await panel.getByRole('button',{name:'Arrange Mapping & style'}).click();
+  await page.getByRole('button',{name:'Float on canvas',exact:true}).click();
+  await resize(590,'stacked',false);
   // A host can provide long names and omit tab icons. Text-only tabs retain their labels.
   await page.evaluate(async() => {
     const {registerPanel} = await import('./panel-registry.js');

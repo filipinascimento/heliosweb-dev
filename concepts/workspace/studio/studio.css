@@ -600,8 +600,8 @@ hr.navgroup { border: 0; border-top: 1px solid var(--rule); margin: 4px 8px; }
   }
   #studio[data-top-inside-left] { --top-left:var(--left-width,0px); }
   #studio[data-top-inside-right] { --top-right:var(--right-width,0px); }
-  #studio[data-bottom-inside-left] { --bottom-left:var(--left-width,0px); }
-  #studio[data-bottom-inside-right] { --bottom-right:var(--right-width,0px); }
+  #studio[data-bottom-inside-left][data-bottom-overlaps-left] { --bottom-left:var(--left-width,0px); }
+  #studio[data-bottom-inside-right][data-bottom-overlaps-right] { --bottom-right:var(--right-width,0px); }
 
 }
 @media(max-width:800px), (max-width:1000px) and (max-height:500px) {

@@ -79,9 +79,8 @@ html, body, #studio {
     display: flex;
     flex-direction: column;
   }
-  :is(#left, #right) > .module[data-stack-side] {
-    flex: 0 1 var(--stack-slot);
-    height: var(--stack-slot);
-    min-height: 86px;
+  :is(#left, #right) > .module {
+    flex:0 1 auto;
+    min-height:86px;
   }
 }

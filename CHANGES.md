@@ -19,3 +19,5 @@ Open network and Save network are available in the navigation rail. Search and S
 Docked panels share their title row with tabs wherever space permits. Section headings and expandable options have distinct treatments. Title drags suppress text selection. Changing a tab keeps neighbouring panel headers anchored. The graph extends beneath partial docks and glass menus, and scrolling stays inside the active panel or list.
 
 In wide top and bottom docks, each settings column scrolls independently. A thin divider marks the boundary between columns.
+
+The bottom row extends under short side stacks. Its end handles set priority when panels meet. Side panels resize to their active tabs and scroll when the stack fills the window. Side panels, floating windows and phone sheets show tabs below the title. Wide horizontal docks can put tabs beside the full title.

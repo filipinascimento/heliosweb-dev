@@ -34,7 +34,7 @@ try {
     );
   const near = (a, b) => assert.ok(Math.abs(a - b) < 0.5, a + ' should meet ' + b);
   const grip = (row, side) =>
-    page.getByRole('button', { name: 'Extend ' + row + ' row across ' + side + ' dock' });
+    page.getByRole('button', { name: 'Give ' + row + ' row priority over ' + side + ' dock' });
   await place('workspace', 'Attach left');
   await nav('explore');
   await place('explore', 'Attach right');
@@ -69,9 +69,38 @@ try {
   await place('scene', 'Attach below graph');
   await grip('bottom', 'left').click();
   b = await boxes();
-  near(b.bottom.left, b.left.right);
+  near(b.bottom.left, b.left.bottom > b.bottom.top + 0.5 ? b.left.right : b['canvas-area'].left);
   near(b.bottom.right, 1380);
   near(b.bottom.top, b['canvas-area'].bottom);
+  // The grip stores collision priority. The row still occupies an unused corner.
+  await grip('bottom','right').click();
+  await page.waitForFunction(() => document.querySelector('#bottom').getBoundingClientRect().right === innerWidth);
+  await nav('motion');
+  await place('motion','Attach right');
+  const layout = panel('motion');
+  const run = layout.getByRole('button',{name:'Run force layout'});
+  if (await run.count()) await run.click();
+  await page.setViewportSize({width:1380,height:1450});
+  await page.waitForFunction(() => {
+    const content = document.querySelector('#right [data-key=motion] .module-content');
+    return content.scrollHeight <= content.clientHeight+1 &&
+      document.querySelector('#bottom').getBoundingClientRect().right === innerWidth;
+  });
+  const titleFits = await panel('scene').locator('h1').evaluate(title =>
+    title.textContent === 'Scene & effects' && title.scrollWidth <= title.clientWidth+1);
+  assert.ok(titleFits,'The wide row must show the full title without an ellipsis');
+  await page.setViewportSize({width:1380,height:620});
+  await page.waitForFunction(() => {
+    const row = document.querySelector('#bottom').getBoundingClientRect();
+    const side = document.querySelector('#right').getBoundingClientRect();
+    return side.bottom > row.top && Math.abs(side.left-row.right)<0.5;
+  });
+  await grip('bottom','right').click();
+  await page.waitForFunction(() => {
+    const row = document.querySelector('#bottom').getBoundingClientRect();
+    return row.right === innerWidth && document.querySelector('#right').getBoundingClientRect().bottom <= row.top+1;
+  });
+  await page.setViewportSize({width:1380,height:900});
   // A second top-docked panel takes its share of the remaining row.
   await nav('motion');
   await place('motion', 'Attach above graph');
@@ -90,7 +119,7 @@ try {
   b = await boxes();
   near(b.top.left, b.left.right);
   near(b.top.right, b.right.left);
-  near(b.bottom.left, b.left.right);
+  near(b.bottom.left, b.left.bottom > b.bottom.top + 0.5 ? b.left.right : b['canvas-area'].left);
   await page.setViewportSize({ width: 390, height: 844 });
   await nav('data');
   assert.equal(await page.locator('.module:visible').count(), 1);
