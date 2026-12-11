@@ -1,4 +1,6 @@
 import { desktopLayout } from './workspace-layout.js';
+// Pushing a dragged panel this far past the frame docks it on that side.
+const pushToDock = 12;
 // The preview uses the same dock and insertion point as the eventual drop.
 export function enablePanelDragging(panel, header, { place, commit, focus, rowBounds }) {
   header.title = 'Drag to dock or float';
@@ -43,6 +45,27 @@ export function enablePanelDragging(panel, header, { place, commit, focus, rowBo
     let active = false,
       target = null,
       before = null;
+    // The frame is the window edge, and on the left the edge of the graph beside the
+    // navigation. A panel is often taller than the space below it, so its bottom edge passes
+    // the window without being pushed. Docking below still needs the pointer near that edge.
+    // An edge that already lay outside counts only once it is pushed further out.
+    const outside = { left: Infinity, right: Infinity, top: Infinity };
+    function pushedSide(x, y) {
+      const left = x - offset.x;
+      const past = {
+        left: screen.left - left,
+        right: left + panel.box.offsetWidth - innerWidth,
+        top: offset.y - y,
+      };
+      let side = null,
+        deepest = pushToDock;
+      for (const name in past) {
+        outside[name] = Math.min(outside[name], Math.max(0, past[name]));
+        const push = past[name] - outside[name];
+        if (push >= deepest) [side, deepest] = [name, push];
+      }
+      return side;
+    }
     function move(event) {
       if (event.pointerId !== start.pointerId) return;
       const { clientX: x, clientY: y } = event;
@@ -72,6 +95,7 @@ export function enablePanelDragging(panel, header, { place, commit, focus, rowBo
             b.width && x >= b.left - 6 && x <= b.right + 6 && y >= b.top - 6 && y <= b.bottom + 10
           );
         });
+      const pushed = pushedSide(x, y);
       const side =
         hit?.side ??
         (y >= innerHeight - 58
@@ -81,7 +105,7 @@ export function enablePanelDragging(panel, header, { place, commit, focus, rowBo
             ? 'left'
             : x > screen.right - 80
               ? 'right'
-              : null);
+              : pushed);
       target = zones.find((z) => z.side === side);
       before = null;
       for (const zone of zones) {

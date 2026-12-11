@@ -2,6 +2,8 @@
 
 ## Studio workspace prototype
 
+Docking a dragged panel takes a small push. Once its left, right or top edge is pushed 12 px past the frame, that dock is offered, wherever the header was grabbed. Before, the pointer itself had to come within 80 px of the window edge, long after the panel had stopped against it. A panel can still float flush with the frame, and docking below still uses the pointer near the bottom edge.
+
 Touch layouts are more compact. Buttons, tabs, rows and sliders are 36 px tall and text fields 34 px, where they were 44 and 40. The bottom navigation is 46 px. Both control sizes are set once in `instruments.css`, as `--touch-target` and `--touch-field`. The page also sets `text-size-adjust: 100%`, so iOS Safari keeps the authored text sizes in landscape.
 
 On a phone, drag the grip above the focused sheet to resize it. The sheet follows the finger and keeps the height where it is released. Releasing near the bottom collapses it to its title, and the top is the tall preset. The grip reaches above the sheet edge, and the title row drags the same way. The height button draws its own arrow and cycles collapsed, fitted and tall. Tall now enlarges short panels too, and a dragged height gives a data table the added rows.
