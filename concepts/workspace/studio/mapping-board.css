@@ -12,6 +12,9 @@ studio-map-board {
 /* The lists stay under the cables, so a cable can be taken anywhere along its length. */
 .mapping-board .map-field-list,
 .mapping-board .map-channel-list {
+  /* Rows shrink with their list and shorten their names. A row wider than the visuals list
+     would push its connector out of view, since that list is laid out from the right. */
+  grid-template-columns: minmax(0, 1fr);
   height: var(--list-height, auto);
   max-height: var(--list-height, 185px);
   overflow-x: hidden;

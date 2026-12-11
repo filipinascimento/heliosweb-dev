@@ -96,6 +96,23 @@ try {
   assert.ok(lanes.fieldDot >= 24 && lanes.channelDot >= 24, 'The scroll tracks are clear of the connectors');
   assert.ok(lanes.between >= 12, 'The lists do not meet');
 
+  // In a narrow panel the rows shrink with their lists, so no connector leaves its list.
+  await page.locator('.module[data-key=style]').evaluate((panel) => { panel.style.width = '240px'; });
+  const narrow = await board.evaluate((node) =>
+    ['.map-field-list', '.map-channel-list'].map((name) => {
+      const list = node.querySelector(name);
+      const frame = list.getBoundingClientRect();
+      return {
+        sideways: list.scrollWidth - list.clientWidth,
+        outside: [...list.querySelectorAll('.map-socket:not([hidden]) i')].filter((dot) => {
+          const box = dot.getBoundingClientRect();
+          return box.left < frame.left || box.right > frame.right;
+        }).length,
+      };
+    }),
+  );
+  assert.deepEqual(narrow, [{ sideways: 0, outside: 0 }, { sideways: 0, outside: 0 }]);
+
   assert.deepEqual(errors, []);
   console.log(engine + ': connectors take the colour of their lines, and both scroll tracks sit in the cable gutter.');
 } finally {
