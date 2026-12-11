@@ -105,6 +105,63 @@ export function mountCanvasTools(h, show) {
     b.hidden = editActions.has(name);
     if (b.hidden) b.dataset.edit = name;
   }
+  // The dimension of the view. The button names the current one and opens the two choices
+  // beside it.
+  const dimension = button('',null,'canvas-tool dimension-tool');
+  dimension.setAttribute('aria-haspopup','menu');
+  dimension.setAttribute('aria-controls','dimension-menu');
+  dimension.setAttribute('aria-expanded','false');
+  const choices = el('div',null,'dimension-menu');
+  choices.id = 'dimension-menu';
+  choices.setAttribute('role','menu');
+  choices.setAttribute('aria-label','Dimension');
+  choices.popover = 'auto';
+  dimension.popoverTargetElement = choices;
+  let wanted = null, switching = false;
+  // A switch moves the camera for a moment. A choice made meanwhile is applied after it.
+  async function choose(mode) {
+    choices.hidePopover();
+    wanted = mode;
+    sync();
+    if (switching) return;
+    switching = true;
+    dimension.setAttribute('aria-busy','true');
+    try {
+      while (h.mode() !== wanted) await h.setMode(wanted);
+    } finally {
+      switching = false;
+      wanted = null;
+      dimension.removeAttribute('aria-busy');
+      sync();
+    }
+  }
+  for (const mode of ['2d','3d']) {
+    const item = button(mode.toUpperCase(),() => choose(mode),'canvas-tool');
+    item.setAttribute('role','menuitemradio');
+    item.dataset.mode = mode;
+    choices.append(item);
+  }
+  choices.addEventListener('beforetoggle', event => {
+    const open = event.newState === 'open';
+    dimension.setAttribute('aria-expanded',String(open));
+    if (!open) return;
+    // The choices lie beside the view arm, level with the button. Their frame is 3 px: a
+    // border of 1 px and a padding of 2 px.
+    const rect = dimension.getBoundingClientRect(), arm = camera.getBoundingClientRect();
+    choices.style.right = (innerWidth - arm.left + 3) + 'px';
+    choices.style.top = (rect.top - 3) + 'px';
+  });
+  choices.addEventListener('toggle', event => {
+    if (event.newState === 'open') choices.querySelector('[aria-checked=true]').focus();
+  });
+  choices.addEventListener('keydown', event => {
+    if (!event.key.startsWith('Arrow')) return;
+    event.preventDefault();
+    const other = [...choices.children].find(item => item !== document.activeElement);
+    other.focus();
+  });
+  camera.append(dimension);
+  root.append(choices);
   const fit = add(camera,'Fit network',() => {
     h.cameraControls({autoFit:true});
     h.requestFrameNetwork({animate:false});
@@ -123,6 +180,13 @@ export function mountCanvasTools(h, show) {
   add(camera,'Zoom in',()=>zoom(1.25));
   add(camera,'Zoom out',()=>zoom(0.8));
   const sync = () => {
+    const mode = wanted ?? h.mode(), shown = mode.toUpperCase();
+    if (dimension.textContent !== shown) {
+      dimension.textContent = shown;
+      dimension.title = 'Dimension: ' + shown;
+      dimension.setAttribute('aria-label',dimension.title);
+      for (const item of choices.children) item.setAttribute('aria-checked',String(item.dataset.mode === mode));
+    }
     fit.setAttribute('aria-pressed',String(h.cameraControls().autoFit));
     const name = h.scheduler.getLayoutState() === 'stopped' ? 'Run layout' : 'Pause layout';
     if (layout.title !== name) {
@@ -131,6 +195,7 @@ export function mountCanvasTools(h, show) {
   };
   h.on('camera:change', sync);
   h.on('layout:state', sync);
+  h.on('mode:changed', sync);
   sync();
   const inspect = button('',() => show('explore','inspect'),'selection-chip');
   inspect.hidden = true;

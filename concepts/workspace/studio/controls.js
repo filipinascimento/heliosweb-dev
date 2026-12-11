@@ -19,12 +19,26 @@ export function createControls({ show, detach, openNetwork, onChange }) {
   // A view may offer the live value as the default each time it is drawn. The default of a
   // setting is the one it was first shown with in this workspace.
   const baselines = new Map();
+  // The control last drawn for each setting.
+  const live = new Map();
   const differs = (key, initial) =>
     Object.hasOwn(values, key) && String(values[key]).toLowerCase() !== String(initial ?? '').toLowerCase();
   function tracked(control, key, initial, restore) {
     if (!baselines.has(key)) baselines.set(key, initial);
     defaults.set(control, { key, initial: baselines.get(key), restore });
+    live.set(key, { control, restore });
     return control;
+  }
+  // A setting can also change away from its control, as the dimension does from the canvas
+  // toolbar. The saved value follows, and so does the control while it is on screen. A
+  // control that is applying a change of its own settles by itself. The value before the
+  // first change is the default of a setting that has not been shown yet.
+  function follow(key, value, previous) {
+    if (Object.hasOwn(values, key) && values[key] === value) return;
+    if (previous !== undefined && !baselines.has(key)) baselines.set(key, previous);
+    const shown = live.get(key);
+    if (!shown?.control.isConnected) set(key, value);
+    else if (shown.control.getAttribute('aria-busy') !== 'true') shown.restore(value);
   }
   function mark(control) {
     const setting = defaults.get(control);
@@ -416,12 +430,12 @@ export function createControls({ show, detach, openNetwork, onChange }) {
     parts.set(id,node);
     return node;
   }
-  return { parts, get, set, row, group, part, select, interval, toggle, modeSwitch, segment, action: button, more: fold,
+  return { parts, get, set, follow, row, group, part, select, interval, toggle, modeSwitch, segment, action: button, more: fold,
     show, openNetwork,
     number: (key, initial, opts) => field('number',key,initial,opts),
     color: (key, initial) => field('color',key,initial),
     text: (key, initial) => field('text',key,initial),
     snapshot: () => ({...values}),
-    restore(saved) { values = Object.assign(Object.create(null), saved); parts.clear(); baselines.clear(); marks.clear(); },
+    restore(saved) { values = Object.assign(Object.create(null), saved); parts.clear(); baselines.clear(); marks.clear(); live.clear(); },
   };
 }

@@ -34,7 +34,7 @@
 #library #document .work-glyph {width:24px;height:23px}
 body:not(.nav-expanded) #document b {display:none}
 #document[aria-expanded=true] .switch-arrow {transform:rotate(180deg)}
-#workspace-drawer,.helios-links {box-sizing:border-box;margin:0;position:fixed;inset:auto;background:var(--surface,#19222d);color:inherit;border:1px solid #4c5e6a;border-radius:7px;box-shadow:0 8px 24px #0006}
+#workspace-drawer,.helios-links,.dimension-menu {box-sizing:border-box;margin:0;position:fixed;inset:auto;background:var(--surface,#19222d);color:inherit;border:1px solid #4c5e6a;border-radius:7px;box-shadow:0 8px 24px #0006}
 #workspace-drawer {width:min(300px,calc(100vw - 12px));max-height:75dvh;padding:0 10px 8px;overflow:hidden}
 /* The heading stays in place and the list of workspaces scrolls under it. */
 #workspace-drawer:popover-open {display:flex;flex-direction:column}
@@ -45,6 +45,16 @@ body:not(.nav-expanded) #document b {display:none}
 #close-workspaces {width:36px;height:36px;font-size:19px}
 #workspace-drawer .workspace-open {min-height:44px}
 .helios-links {padding:4px;min-width:165px;pointer-events:auto}
+/* The dimension of the view is a text button in the view arm. A corner mark shows that it
+   opens choices, which lie beside the arm with the size of its buttons. */
+.dimension-tool,.dimension-menu .canvas-tool {font-size:12px;font-weight:650;line-height:1;letter-spacing:.02em}
+.dimension-tool {position:relative}
+.dimension-tool::after {content:'';position:absolute;left:3px;bottom:3px;border-bottom:4px solid currentColor;border-right:4px solid transparent;opacity:.5}
+.dimension-tool[aria-expanded=true] {background:#263545}
+.dimension-menu {padding:2px;overflow:visible;pointer-events:auto}
+.dimension-menu:popover-open {display:flex;gap:2px}
+.dimension-menu .canvas-tool {height:calc(var(--tool-size) - 5px)}
+.dimension-menu .canvas-tool[aria-checked=true] {background:#293d4e;border-color:#587185;color:#ecfaff}
 .helios-links a {display:flex;align-items:center;min-height:34px;padding:4px 9px;color:inherit;text-decoration:none;border-radius:4px}
 .helios-links a:is(:hover,:focus-visible) {background:#253442}
 .workspace-name {display:grid;gap:5px;font-weight:550;margin-bottom:9px}

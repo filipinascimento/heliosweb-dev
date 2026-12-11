@@ -2,6 +2,8 @@
 
 ## Studio workspace prototype
 
+The canvas toolbar names the dimension of the view. The first button of its view arm reads 2D or 3D. Pressing it opens the two choices beside the arm, and choosing one switches the view. The Dimension switch of the Scene & effects panel stays: the button and the switch follow each other, and the dimension is kept with the workspace. A setting that changes away from its control is reported with `controls.follow(key, value, previous)`, which updates the saved value and the control on screen.
+
 In the Layout panel, the state of a running layout and its temperature use the two columns of a setting row. Running, Idle or Paused and the name Temperature stand with the labels. The pause and reheat buttons start where the controls start. The temperature trace spans the width of a slider and its reading stands under the number fields. Before, the state and the name sat at the left edge of the panel and the trace kept a width of 140 px, so the two lines came apart from the settings in a wide panel.
 
 A table fills the height its panel has, so only the table scrolls. A floating panel that is made shorter takes the height from its table, and a taller one gives it to the table. Every region that scrolls inside a panel shows the same arrows as the panel: a table, a list of attributes or visuals, a palette list. The arrow up of a table lies under its column headings. The list of workspaces scrolls under its heading and shows the arrow too. Dialogs do not have arrows yet.

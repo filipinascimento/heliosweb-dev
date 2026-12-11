@@ -888,6 +888,10 @@ async function start() {
   controls.inspectField = inspectField;
   controls.changed = scheduleDraft;
   editTools = mountCanvasTools(h,show);
+  // The dimension changes from the canvas toolbar, the scene panel and the camera view. Its
+  // saved setting and its switch follow the view.
+  h.on('mode:changed', event =>
+    controls.follow('scene.dim', h.mode().toUpperCase(), event.detail?.previousMode?.toUpperCase()));
   h.on('editing:changed', () => editTools(h.editing()));
   editTools(h.editing());
   const desktop = desktopLayout;
@@ -1044,7 +1048,7 @@ async function start() {
     if (['user','interaction','ui'].includes(event.detail?.origin)) scheduleDraft();
   });
   document.addEventListener('click', event => {
-    if (event.target.closest('.simulation-controls button,.start-force,.canvas-tool-column button')) scheduleDraft();
+    if (event.target.closest('.simulation-controls button,.start-force,.canvas-tool-column button:not([aria-haspopup])')) scheduleDraft();
   });
   document.addEventListener('keydown', (e) => {
     if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 's') {
