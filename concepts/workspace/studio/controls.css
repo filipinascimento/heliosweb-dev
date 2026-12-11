@@ -134,7 +134,7 @@ studio-layout-monitor { display:block; margin:6px 0 2px; }
    left edge when their options expand. */
 .toolbody .control-group > .group-label,.toolbody .effect-heading {
   min-height:25px;margin:0 0 4px;padding:3px 6px 3px 8px;
-  border-inline-start:2px solid #637782;border-radius:0 3px 3px 0;
+  border-radius:3px;
   background:linear-gradient(90deg,#a0b3bf24,#a0b3bf0e);
 }
 .toolbody .control-group > .group-label,.toolbody .effect-heading h3 {
