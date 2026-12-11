@@ -567,8 +567,10 @@ hr.navgroup { border: 0; border-top: 1px solid var(--rule); margin: 4px 8px; }
   #studio {
     display:grid;
     grid-template-columns:auto minmax(0,1fr);
-    grid-template-rows:auto minmax(0,1fr) auto;
     --row-max-fraction:.5;
+    --top-limit:min(var(--top-height,34dvh),calc(100dvh * var(--row-max-fraction)));
+    --bottom-limit:min(var(--bottom-height,34dvh),calc(100dvh * var(--row-max-fraction)));
+    grid-template-rows:fit-content(var(--top-limit)) minmax(0,1fr) fit-content(var(--bottom-limit));
   }
   #studio:has(#top:not(:empty)):has(#bottom:not(:empty)) { --row-max-fraction:.36; }
   #library { grid-area:1/1/4/2; }
@@ -579,19 +581,20 @@ hr.navgroup { border: 0; border-top: 1px solid var(--rule); margin: 4px 8px; }
   .dock .module-content { min-height:0; }
   .module-head,.module .tabs { flex-shrink:0; }
   :is(#left,#right) { grid-row:2/3; }
-  :is(#left,#right):not(:empty) { display:grid; grid-auto-rows:fit-content(100%); }
   #left { justify-self:start; }
   #right { justify-self:end; }
   #studio[data-top-inside-left] #left, #studio[data-top-inside-right] #right { grid-row-start:1; }
   #studio[data-bottom-inside-left] #left, #studio[data-bottom-inside-right] #right { grid-row-end:4; }
+  #top { --row-height:var(--top-height); --row-limit:var(--top-limit); }
+  #bottom { --row-height:var(--bottom-height); --row-limit:var(--bottom-limit); }
   :is(#top,#bottom):not(:empty) {
     display:grid; grid-auto-flow:column; grid-auto-columns:minmax(min(235px,100%),1fr);
     align-items:stretch; width:auto; justify-self:stretch; max-width:none;
     pointer-events:auto; overflow:auto;
-    max-height:min(var(--row-height,34dvh),calc(100dvh * var(--row-max-fraction)));
+    max-height:var(--row-limit);
   }
   :is(#top,#bottom) > .module { width:auto !important; height:var(--row-height,var(--initial-row-height,auto));
-    max-height:min(var(--row-height,34dvh),calc(100dvh * var(--row-max-fraction))); }
+    max-height:var(--row-limit); }
   #studio :is(#top,.row-ends[data-row=top]) {
     grid-area:1/2; margin-inline:var(--top-left,0px) var(--top-right,0px);
   }

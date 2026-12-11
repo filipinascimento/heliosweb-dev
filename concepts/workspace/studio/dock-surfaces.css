@@ -75,10 +75,6 @@ html, body, #studio {
   #studio :is(.dock, #floats) { z-index: 2; background: transparent; }
 }
 @media (min-width:801px) and (min-height:501px), (min-width:1001px) {
-  :is(#left, #right):has(> .module + .module) {
-    display: flex;
-    flex-direction: column;
-  }
   :is(#left, #right) > .module {
     flex:0 1 auto;
     min-height:86px;

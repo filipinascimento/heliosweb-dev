@@ -106,7 +106,7 @@ export function enablePanelDragging(panel, header, { place, commit, focus, rowBo
       const hostBox = host.getBoundingClientRect();
       const available = document.getElementById('canvas-area').getBoundingClientRect();
       const height = horizontal
-        ? hostBox.height || Math.min(panel.box.scrollHeight, parseFloat(host.style.getPropertyValue('--row-height')) || innerHeight * .34, innerHeight * .5)
+        ? hostBox.height || Math.min(panel.box.scrollHeight, parseFloat(getComputedStyle(host).getPropertyValue('--row-height')) || innerHeight * .34, innerHeight * .5)
         : Math.min(panel.box.offsetHeight, available.height);
       const row = horizontal ? rowBounds(side, height) : null;
       const width = horizontal ? row.width : Math.min(panel.width, available.width * .42,

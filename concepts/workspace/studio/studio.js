@@ -44,8 +44,9 @@ const rowEnds = createRowEnds($('studio'), scheduleDraft);
 const rowHeights = {};
 function setRowHeight(side, value) {
   rowHeights[side] = Number.isFinite(value) ? Math.max(96, Math.round(value)) : undefined;
-  if (rowHeights[side] == null) $(side).style.removeProperty('--row-height');
-  else $(side).style.setProperty('--row-height', rowHeights[side] + 'px');
+  const property = '--' + side + '-height';
+  if (rowHeights[side] == null) $('studio').style.removeProperty(property);
+  else $('studio').style.setProperty(property, rowHeights[side] + 'px');
 }
 // A workspace can be opened and saved before its host loads an optional panel.
 const awaitingRegistration = new Map();
