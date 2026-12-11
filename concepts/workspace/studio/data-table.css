@@ -74,6 +74,10 @@
   body[data-sheet='tall'] .sheet-viewport {
     height: min(var(--sheet-height), 48dvh);
   }
+  /* A dragged phone sheet gives the table the room left under its toolbar and footer. */
+  body[data-sheet='custom'] .sheet-viewport {
+    height: min(var(--sheet-height), max(84px, calc(var(--phone-sheet-height) - 208px)));
+  }
 }
 
 /* Counts navigate to the corresponding data sheet. */

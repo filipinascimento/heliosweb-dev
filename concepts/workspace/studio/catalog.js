@@ -21,6 +21,7 @@ const paths = {
   panel: 'M3 4h18v16H3zM3 9h18',
   detach: 'M13 4h7v7 M20 4l-10 10 M9 5H4v15h15v-5',
   pin: 'M8 3h8l-1 6 3 4v2H6v-2l3-4z M12 15v6',
+  'sheet-height': 'M12 3v18M7.5 7.5 12 3l4.5 4.5M7.5 16.5 12 21l4.5-4.5',
   workspace: 'M3 11 12 3l9 8 M5 10v11h5v-7h4v7h5V10',
   data: 'M3 5c0-3 18-3 18 0s-18 3-18 0v13c0 4 18 4 18 0V5M3 11c0 4 18 4 18 0',
   explore: 'M4 4l4 16 3-7 7-3z M16 17l4 4',

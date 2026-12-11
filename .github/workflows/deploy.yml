@@ -104,6 +104,8 @@ jobs:
           node tests/data-table.mjs http://127.0.0.1:8719 ./helios-web
           node tests/workspace-navigation.mjs http://127.0.0.1:8719 ./helios-web
           node tests/studio-panel.mjs http://127.0.0.1:8719 ./helios-web
+          node tests/phone-sheet.mjs http://127.0.0.1:8719 ./helios-web
+          node tests/scroll-hints.mjs http://127.0.0.1:8719 ./helios-web
           node smoke.mjs http://127.0.0.1:8719 ./helios-web
 
       - uses: actions/upload-pages-artifact@v3

@@ -12,6 +12,8 @@ import { createControls } from './controls.js';
 import { diagnosticsView } from './view-views.js';
 import { enablePanelDragging } from './panel-drag.js';
 import { mountDockResizers, horizontalDock, dockLimits } from './dock-resize.js';
+import { mountPhoneSheet } from './phone-sheet.js';
+import { mountScrollHints } from './scroll-hints.js';
 import { createRowEnds } from './row-ends.js';
 import { setupPanelSurface } from './panel-surface.js';
 import { mountCanvasTools } from './canvas-tools.js';
@@ -39,6 +41,7 @@ const panelIcon = id => {
   return icon(owner,getPanel(owner)?.iconPath);
 };
 const panelSurface = setupPanelSurface($('studio'));
+const phoneSheet = mountPhoneSheet($('studio'));
 const placements = new Map();
 const rowEnds = createRowEnds($('studio'), scheduleDraft);
 const rowHeights = {};
@@ -238,6 +241,7 @@ function hide(key) {
   p.lifetime?.abort();
   placements.set(key, panelState(p));
   p.releaseTabs?.();
+  for (const hints of p.hints) hints.release();
   p.box.remove();
   panels.delete(key);
   if (sectionOf(key)) refreshOwner(key);
@@ -409,35 +413,14 @@ function openPanel(key, tab) {
       '',
     );
     x.setAttribute('aria-label', 'Close ' + spec.name);
-    const sheetSizes = ['peek','half','tall'];
-    function setSheetSize(size) {
-      document.body.dataset.sheet = size;
-      sizeSheet.title = 'Change sheet height · ' + size;
-      sizeSheet.setAttribute('aria-label',sizeSheet.title);
-    }
-    const sizeSheet = button('↕', () => {
-      const current = sheetSizes.indexOf(document.body.dataset.sheet || 'half');
-      setSheetSize(sheetSizes[(current+1)%sheetSizes.length]);
-    }, 'sheet-size');
+    const sizeSheet = button('', () => phoneSheet.cycle(), 'sheet-size');
+    sizeSheet.append(icon('sheet-height'));
+    sizeSheet.title = 'Change sheet height · ' + phoneSheet.size();
+    sizeSheet.setAttribute('aria-label', sizeSheet.title);
+    // On a phone the title row resizes the sheet, as the grip above it does.
     header.addEventListener('pointerdown', event => {
-      if (!sizeSheet.getClientRects().length || !event.isPrimary || event.button!==0 || event.target.closest('button')) return;
-      event.preventDefault();
-      header.setPointerCapture(event.pointerId);
-      const finish = end => {
-        if (end.pointerId !== event.pointerId) return;
-        header.removeEventListener('pointerup',finish);
-        header.removeEventListener('pointercancel',finish);
-        if (end.type !== 'pointerup') return;
-        const dy = end.clientY-event.clientY;
-        if (Math.abs(dy)<26 || Math.abs(dy)<Math.abs(end.clientX-event.clientX)) return;
-        const current = sheetSizes.indexOf(document.body.dataset.sheet || 'half');
-        setSheetSize(sheetSizes[Math.max(0,Math.min(2,current-Math.sign(dy)))]);
-      };
-      header.addEventListener('pointerup',finish);
-      header.addEventListener('pointercancel',finish);
+      if (!event.target.closest('button, .tabs')) phoneSheet.drag(event);
     });
-    sizeSheet.title = 'Change sheet height';
-    sizeSheet.setAttribute('aria-label', 'Change sheet height');
     const identity = el('div', null, 'panel-identity');
     const title = el('h1', spec.name);
     title.title = spec.name;
@@ -475,6 +458,7 @@ function openPanel(key, tab) {
       tabs.append(b);
     }
     p.releaseTabs = mountAdaptiveTabs(tabs);
+    p.hints = [mountScrollHints(content, { host: box }), mountScrollHints(tabs, { host: box, axes: ['x'] })];
   }
   const remembered = tab || p.tab || placements.get(key)?.tab;
   const resolved = spec.resolveTab ? spec.resolveTab(remembered,controls) : remembered;
@@ -484,7 +468,7 @@ function openPanel(key, tab) {
 }
 function show(key, tab) {
   if(library?.empty() && key!=='workspace'){key='workspace';tab='contents';}
-  if (document.body.dataset.sheet === 'peek') document.body.dataset.sheet = 'half';
+  if (phoneSheet.size() === 'peek') phoneSheet.set('half');
   const p = panels.get(key);
   if (!p)
     for (const other of [...panels.values()])

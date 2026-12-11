@@ -2,6 +2,10 @@
 
 ## Studio workspace prototype
 
+On a phone, drag the grip above the focused sheet to resize it. The sheet follows the finger and keeps the height where it is released. Releasing near the bottom collapses it to its title, and the top is the tall preset. The grip reaches above the sheet edge, and the title row drags the same way. The height button draws its own arrow and cycles collapsed, fitted and tall. Tall now enlarges short panels too, and a dragged height gives a data table the added rows.
+
+A panel that hides content beyond an edge shows a chevron on that edge. Pressing it scrolls most of a page. The cue appears on panel contents, on tab strips that scroll sideways and on each column of a wide dock. The phone canvas toolbar is smaller, and it uses the blurred panel material when Blur panel backgrounds is on.
+
 Selection and Filters now show their range controls when opened with a numeric attribute such as node Degree or edge Weight.
 
 When a horizontal dock has corner priority, resizing the window also resizes the adjacent side panels. Their headers and tabs stay visible while the controls scroll inside.

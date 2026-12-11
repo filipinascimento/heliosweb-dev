@@ -1,0 +1,54 @@
+/* A zero-height row between the canvas and the focused sheet. Its target reaches above
+   the sheet edge, where a thumb aiming at the pill usually lands. */
+.sheet-grip { display: none; }
+.sheet-size svg, .module-head .pin svg { margin-inline: auto; }
+.sheet-size svg { display: block; width: 16px; height: 16px; }
+@media (max-width:800px), (max-width:1000px) and (max-height:500px) {
+  #studio:has(:is(.dock, #floats) > .module.focus) > .sheet-grip {
+    display: block;
+    order: 0;
+    flex: none;
+    align-self: center;
+    position: relative;
+    z-index: 3;
+    width: 104px;
+    height: 0;
+    cursor: ns-resize;
+    touch-action: none;
+    user-select: none;
+    -webkit-user-select: none;
+    -webkit-tap-highlight-color: transparent;
+    outline: none;
+  }
+  .sheet-grip::before {
+    content: '';
+    position: absolute;
+    inset: -24px 0 auto;
+    height: 30px;
+  }
+  .sheet-grip::after {
+    content: '';
+    position: absolute;
+    left: calc(50% - 18px);
+    top: 2px;
+    width: 36px;
+    height: 4px;
+    border-radius: 4px;
+    background: #6c7f8d;
+    pointer-events: none;
+  }
+  .sheet-grip:is(:hover, :focus-visible, .dragging)::after { background: var(--cyan); }
+
+  /* Tall is a height, so short panels grow too. A dragged height stays where it was released. */
+  body[data-sheet=tall] :is(.dock, #floats) > .module.focus { height: 76dvh; }
+  body[data-sheet=custom] :is(.dock, #floats) { max-height: 76dvh; }
+  body[data-sheet=custom] :is(.dock, #floats) > .module.focus {
+    height: min(var(--phone-sheet-height), 76dvh);
+    max-height: 76dvh;
+  }
+  body[data-sheet=custom] .floating .module-content { max-height: none; }
+}
+/* A shallow landscape phone shows the panel beside the graph at full height. */
+@media (orientation:landscape) and (min-width:560px) and (max-width:1000px) and (max-height:500px) {
+  #studio:has(:is(.dock, #floats) > .module.focus) > .sheet-grip { display: none; }
+}

@@ -135,7 +135,6 @@
 .mapping-board .map-socket[aria-pressed=true] {color:#e8faff;border-color:#79a9b6;background:#23303c;}
 @media (max-width:800px), (max-width:1000px) and (max-height:500px) {
   .module-head {position:relative;gap:2px;}
-  .module-head::after {content:'';position:absolute;left:calc(50% - 15px);top:2px;width:30px;height:3px;border-radius:3px;background:#6c7f8d;}
 }
 .dock.receiving .module-content,.dock.receiving .tabs {filter:brightness(.65);}
 .dock-mark.hot {visibility:hidden;}

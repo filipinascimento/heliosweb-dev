@@ -55,7 +55,8 @@ html, body, #studio {
   overscroll-behavior: contain;
 }
 
-#studio[data-panel-surface=glass] :is(#library, #workspace-drawer, .helios-links),
+/* The canvas toolbar shares the material, so its three parts blur the graph once each. */
+#studio[data-panel-surface=glass] :is(#library, #workspace-drawer, .helios-links, .canvas-tool-row, .canvas-tool-column, .canvas-tool-corner),
 #dialog[data-panel-surface=glass] {
   background: rgb(12 14 18 / var(--studio-panel-opacity, .72));
   -webkit-backdrop-filter: blur(var(--studio-panel-blur, 14px));
