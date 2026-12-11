@@ -2,6 +2,8 @@
 
 ## Studio workspace prototype
 
+Selection and Filters now show their range controls when opened with a numeric attribute such as node Degree or edge Weight.
+
 When a horizontal dock has corner priority, resizing the window also resizes the adjacent side panels. Their headers and tabs stay visible while the controls scroll inside.
 
 The workspace library opens from the navigation. The overview includes names and graph statistics, and the Save button shows the document’s status. Arrange can reset and undo the panel layout.

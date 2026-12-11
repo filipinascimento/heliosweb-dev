@@ -90,6 +90,7 @@ jobs:
           node tests/analysis.mjs ./helios-web ./helios-network-v2/dist
           node tests/studio-extension-guide.mjs http://127.0.0.1:8719 ./helios-web
           node tests/adaptive-tabs.mjs http://127.0.0.1:8719 ./helios-web
+          node tests/selection-filters.mjs http://127.0.0.1:8719 ./helios-web
           node tests/attribute-types.mjs http://127.0.0.1:8719 ./helios-web
           node tests/network-overview.mjs http://127.0.0.1:8719 ./helios-web
           node tests/row-ends.mjs http://127.0.0.1:8719 ./helios-web

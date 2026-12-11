@@ -288,7 +288,6 @@ function ruleBuilder(ui, h, mode, scope, onApply) {
       // Read the current scalar attribute directly on demand. The sliders never materialize a value array.
       const prefix = capital(scope),
         key = scope === 'node' ? 'nodeIndices' : 'edgeIndices';
-      h.network['get' + prefix + 'AttributeBuffer'](attr.name);
       const extent = h.network.withBufferAccess(
         () => {
           const values = h.network['get' + prefix + 'AttributeBuffer'](attr.name).view;
