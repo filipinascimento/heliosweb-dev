@@ -88,7 +88,7 @@ try {
   await page.locator('#document').click();
   await page.locator('#workspace-drawer').getByRole('button',{name:'Open Research topics',exact:true}).click();
   await page.waitForFunction(()=>document.querySelector('#docname').textContent==='Research topics');
-  await tool('Layout & camera');
+  await tool('Layout');
   const layout = panel('motion');
   await layout.getByRole('button',{name:'Run force layout',exact:true}).click();
   await layout.getByRole('button',{name:'Pause layout',exact:true}).click();

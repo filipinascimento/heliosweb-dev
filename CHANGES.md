@@ -2,6 +2,12 @@
 
 ## Studio workspace prototype
 
+In the mapper a connector has no colour until it is connected. A connection gives its line and both of its connectors one colour, and each line has its own. An attribute that feeds several visuals shows the colours of all its lines. Attribute connectors used to carry a colour of their own and visual connectors a coloured ring, connected or not.
+
+The scroll tracks of the mapper's two lists sit in the cable gutter between them, as in the Network Workbench. The connectors are inset from the tracks, so a scroll thumb no longer covers them.
+
+Camera is a view of the Scene & effects panel. The Layout & camera panel is now Layout.
+
 A floating panel has a grip in its lower right corner. Dragging it sets the panel's width and height: a shorter panel scrolls its content, and a taller one stops above the bottom edge of the window. Pressing the grip twice returns the height to what the content needs. The size is kept with the workspace.
 
 A panel docked at a side takes the height it needs, and the column scrolls as one, as the docks of the Helios Web app do. Panels used to share the column in proportion to their content, so switching a tab resized them and each one scrolled on its own. Scroll hints sit over the column, and choosing a panel in the navigation brings it into view.

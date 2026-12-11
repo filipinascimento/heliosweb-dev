@@ -33,6 +33,9 @@ Studio is a working mockup for the Helios app and for developers who embed indiv
 | 2026-12-11 | Two panels stacked at a side shared the column in proportion to their content. Switching a tab resized both, and each scrolled on its own. | Stacked panels take the height they need and the column scrolls as one, with its hints over the column. Headers do not stick in the column: under the glass surface a sticking header would show the content passing beneath it. |
 | 2026-12-11 | A panel alone in its column still shrank to fit and scrolled its own content, unlike the docks of the Helios Web app. | Every panel docked at a side takes its full height, alone or stacked, and the column scrolls. |
 | 2026-12-11 | A floating panel had no way to change its size. | Add a grip in the lower right corner that sets width and height. The width keeps the 240 to 650 px limits of a docked panel. The height stops above the bottom edge, and pressing the grip twice returns it to automatic. |
+| 2026-12-11 | Every mapper connector had a colour, connected or not, so colour said nothing about connections. | A connector is plain until connected. The line and both of its connectors share one colour, each line has its own, and an attribute with several lines shows them all. |
+| 2026-12-11 | The scroll thumb of the attribute list covered its connectors. | Put both scroll tracks in the cable gutter and inset the connectors, as the Network Workbench does. |
+| 2026-12-11 | Layout and camera shared a panel without belonging together. | Camera is a view of the scene panel. Layout has its own panel. Camera can become a panel of its own when it gains more features. |
 
 ## Applying the decisions
 

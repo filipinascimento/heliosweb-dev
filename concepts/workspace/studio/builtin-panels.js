@@ -1,7 +1,7 @@
 import { registerPanel } from './panel-registry.js';
 import { styleView, sceneView } from './style-views.js';
 import { exploreView, dataView, analyzeView } from './network-views.js';
-import { motionView, figureView } from './view-views.js';
+import { motionView, cameraView, figureView } from './view-views.js';
 
 // All built-ins use the same contract as host-provided tools.
 const mount =
@@ -75,11 +75,9 @@ export function registerBuiltinPanels({ workspaceView, table, exportView }) {
   });
   registerPanel({
     id: 'motion',
-    name: 'Layout & camera',
-    shortName: 'Layout',
+    name: 'Layout',
     group: 'View',
-    tabs: { layout: 'Layout', camera: 'Camera' },
-    sections: { camera: { name: 'Camera', tab: 'camera' } },
+    tabs: { layout: 'Layout' },
     render: mount(motionView),
   });
   registerPanel({
@@ -87,12 +85,14 @@ export function registerBuiltinPanels({ workspaceView, table, exportView }) {
     name: 'Scene & effects',
     shortName: 'Scene',
     group: 'View',
-    tabs: { canvas: 'Scene', advanced: 'Rendering' },
+    tabs: { canvas: 'Scene', camera: 'Camera', advanced: 'Rendering' },
     sections: {
       shading: { name: 'Shading', tab: 'canvas' },
       occlusion: { name: 'Ambient occlusion', tab: 'canvas' },
+      camera: { name: 'Camera', tab: 'camera' },
     },
-    render: mount(sceneView),
+    // The camera belongs to the scene. Layout is a separate concern with its own panel.
+    render: mount((tab, ui, h) => (tab === 'camera' ? cameraView(ui, h) : sceneView(tab, ui, h))),
   });
   registerPanel({
     id: 'output',

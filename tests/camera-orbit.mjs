@@ -15,7 +15,7 @@ try {
     const errors=[];
     page.on('pageerror', e=>errors.push(e.message));
     page.setDefaultTimeout(12000);
-    await page.goto(new URL(`/concepts/workspace/studio/?renderer=${renderer}&tool=motion&tab=camera#orbit-axis`,origin).href);
+    await page.goto(new URL(`/concepts/workspace/studio/?renderer=${renderer}&tool=scene&tab=camera#orbit-axis`,origin).href);
     await page.locator('body[data-ready]').waitFor();
     assert.equal(await page.locator('#orbit-axis').evaluate(el=>el.open),true);
     const nav = page.locator('#nav');
@@ -27,8 +27,8 @@ try {
         registerPanel({id:'test-orbit',name:'Camera probe',group:'Test',render:({helios})=>{window.orbitHelios=helios;}});
       });
       await nav.locator('[data-panel=test-orbit]').click();
-      await nav.locator('[data-panel=motion]').click();
-      await page.locator('.module[data-key=motion]').getByRole('tab',{name:'Camera',exact:true}).click();
+      await nav.locator('[data-panel=scene]').click();
+      await page.locator('.module[data-key=scene]').getByRole('tab',{name:'Camera',exact:true}).click();
     }
     await graph();
     assert.equal(await page.evaluate(()=>orbitHelios.renderer.device.device ? 'webgpu' : orbitHelios.renderer.device.gl ? 'webgl' : 'unknown'),renderer);
@@ -65,7 +65,7 @@ try {
     else await globe.click({position:{x:Math.round(rect.width*.25),y:Math.round(rect.height*.75)}});
     assert.equal(await globe.getAttribute('data-back'),'true');
     if (process.env.REVIEW_DIR) {
-      const panel = page.locator('.module[data-key=motion]');
+      const panel = page.locator('.module[data-key=scene]');
       if (width<800) {
         while (await page.locator('body').getAttribute('data-sheet')!=='tall') await panel.locator('.sheet-size').click();
       }

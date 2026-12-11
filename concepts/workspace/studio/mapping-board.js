@@ -1,6 +1,5 @@
 // Sockets and cables are independent of their host panel and of the graph renderer.
 import { el } from './catalog.js';
-import { fieldColor } from './fields.js';
 import { createMappingCords } from './mapping-cords.js';
 
 const CHANNEL_COLORS = {
@@ -9,9 +8,9 @@ const CHANNEL_COLORS = {
   width: '#dcab78',
   shape: '#a8bd88',
   decoration: '#acb38c',
-  outline: '#cba3c5',
+  outline: '#e08fb4',
   outlineColor: '#b196d0',
-  position: '#8db8b5',
+  position: '#5fc9bd',
   opacity: '#99b5b1',
   weight: '#d4ab90',
   style: '#b6b189',
@@ -109,13 +108,11 @@ export function mappingBoard({
     jack.append(plug);
     b.append(...(source ? [body, jack] : [jack, body]));
     if (source) {
-      b.style.setProperty('--socket', fieldColor(name));
       body.title = label + ' attribute options';
       jack.title = 'Connect ' + label;
       outputs.set(name, b);
       outlets.append(b);
     } else {
-      b.style.setProperty('--socket', CHANNEL_COLORS[name] || '#ba9d84');
       body.setAttribute('aria-keyshortcuts', 'Delete Backspace');
       inputs.set(name, b);
       inlets.append(b);
@@ -157,6 +154,31 @@ export function mappingBoard({
         (attr
           ? ' ← ' + attr + ' · Drag to rewire. Click the plug to disconnect.'
           : ' · Choose or drag to an attribute');
+    }
+    // A connector has no colour of its own. A connection gives its line and both of its
+    // connectors one colour. An attribute that feeds several visuals shows all of its lines.
+    const lines = new Map();
+    for (const [id, b] of inputs) {
+      const attr = selectedSource(id);
+      const color = CHANNEL_COLORS[id] || '#ba9d84';
+      if (attr) {
+        b.style.setProperty('--socket', color);
+        lines.set(attr, [...(lines.get(attr) || []), color]);
+      } else b.style.removeProperty('--socket');
+    }
+    for (const [name, b] of outputs) {
+      const colors = [...new Set(lines.get(name) || [])];
+      b.classList.toggle('is-mapped', colors.length > 0);
+      b.classList.toggle('is-mixed', colors.length > 1);
+      if (colors.length) b.style.setProperty('--socket', colors[0]);
+      else b.style.removeProperty('--socket');
+      if (colors.length > 1) {
+        const share = 100 / colors.length;
+        b.style.setProperty(
+          '--socket-mix',
+          'conic-gradient(' + colors.map((color, index) => color + ' ' + index * share + '% ' + (index + 1) * share + '%').join(', ') + ')',
+        );
+      } else b.style.removeProperty('--socket-mix');
     }
   }
   function resize(value) {

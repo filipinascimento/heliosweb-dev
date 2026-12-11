@@ -350,14 +350,14 @@ class StudioCameraOptions extends StudioColumns {
 }
 if (!customElements.get('studio-camera-options')) customElements.define('studio-camera-options',StudioCameraOptions);
 
-function cameraEditor(ui,h) {
+export function cameraView(ui,h) {
   if (ui.parts.has('camera')) return [ui.parts.get('camera')];
   const controls = document.createElement('studio-camera-options').configure(ui,h);
   return [ui.part('camera','Camera',controls)];
 }
 
 export function motionView(tab, ui, h) {
-  return tab === 'camera' ? cameraEditor(ui, h) : layoutEditor(ui, h);
+  return layoutEditor(ui, h);
 }
 
 export function diagnosticsView(ui, h) {

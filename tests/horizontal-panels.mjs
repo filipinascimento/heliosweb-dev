@@ -110,15 +110,20 @@ try {
   const density = mapping.locator('#style-density-show-settings');
   await columns(density.locator(':scope > section').first(),density.locator(':scope > section').nth(1));
   await close(mapping);
-  const motion = await open('motion','Layout & camera');
+  const motion = await open('motion','Layout');
   await place(motion,'Attach below graph');
   await motion.getByRole('button',{name:'Run force layout'}).click();
   const sections = motion.locator('.dock-sections').first().locator(':scope > *');
   await columns(sections.nth(0),sections.nth(1),sections.nth(2));
-  await motion.getByRole('tab',{name:'Camera'}).click();
-  const camera = motion.locator('[data-section=camera] .dock-sections').locator(':scope > *');
-  await columns(camera.nth(0),camera.nth(1),camera.nth(2));
+  assert.equal(await motion.getByRole('tab').count(),0,'Layout has one view and no tabs');
   await close(motion);
+  // The camera is a view of the scene panel.
+  const view = await open('scene','Scene & effects');
+  await place(view,'Attach below graph');
+  await view.getByRole('tab',{name:'Camera'}).click();
+  const camera = view.locator('[data-section=camera] .dock-sections').locator(':scope > *');
+  await columns(camera.nth(0),camera.nth(1),camera.nth(2));
+  await close(view);
   const result=await open('output','Export');
   await place(result,'Attach below graph');
   await columns(result.locator('.toolbody > section'),result.locator('.figure-preview-column'),result.locator('.toolbody > div').last());

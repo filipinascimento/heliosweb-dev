@@ -1,13 +1,44 @@
 studio-map-board {
   display: block;
 }
+/* The scroll tracks of both lists sit in the cable gutter between them, as in the Network
+   Workbench. The inset keeps a scroll thumb off the connectors, including an overlay thumb
+   that reserves no space. */
+.mapping-board .mapping-grid {
+  container-type: inline-size;
+  --scroll-lane: clamp(16px, calc(7.5cqi - 11px), 31px);
+  column-gap: clamp(54px, 15%, 84px);
+}
+/* The lists stay under the cables, so a cable can be taken anywhere along its length. */
 .mapping-board .map-field-list,
 .mapping-board .map-channel-list {
   height: var(--list-height, auto);
   max-height: var(--list-height, 185px);
-  overflow: auto;
+  overflow-x: hidden;
+  overflow-y: auto;
+  padding-block: 2px;
+  scrollbar-gutter: stable;
   scrollbar-width: thin;
+  scrollbar-color: var(--rule) transparent;
   overscroll-behavior: contain;
+}
+.mapping-board .map-field-list {
+  margin-right: calc(-1 * var(--scroll-lane));
+  padding-left: 3px;
+  padding-right: calc(var(--scroll-lane) + 9px);
+}
+.mapping-board .map-channel-list {
+  direction: rtl;
+  margin-left: calc(-1 * var(--scroll-lane));
+  padding-left: calc(var(--scroll-lane) + 9px);
+  padding-right: 3px;
+}
+.mapping-board :is(.map-field-list, .map-channel-list) > * {
+  direction: ltr;
+}
+/* A connector is plain until a connection gives it the colour of its line. */
+.mapping-board .map-socket {
+  --socket: #74828d;
 }
 .mapping-board .map-socket {
   position: relative;
@@ -28,9 +59,12 @@ studio-map-board {
   background: var(--surface, #202829);
   border-radius: 50%;
 }
-.mapping-board .map-field-list i,
 .mapping-board .is-mapped i {
   background: var(--socket);
+}
+.mapping-board .is-mixed i {
+  border-color: transparent;
+  background: var(--socket-mix) border-box;
 }
 .mapping-board .map-socket[hidden] {
   display: none;

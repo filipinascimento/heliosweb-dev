@@ -95,10 +95,10 @@ try {
   await dimension.click();
   assert.ok(await dimension.isChecked());
   await page.waitForFunction(()=>!document.querySelector('.mode-switch').hasAttribute('aria-busy'));
-  await nav.getByRole('button', { name: 'Layout & camera', exact: true }).click();
-  await page.locator('.module[data-key=motion]').getByRole('tab', { name: 'Camera' }).click();
-  await page.getByRole('spinbutton', { name: 'Distance', exact: true }).waitFor();
   await nav.getByRole('button', { name: 'Scene & effects', exact: true }).click();
+  await page.locator('.module[data-key=scene]').getByRole('tab', { name: 'Camera' }).click();
+  await page.getByRole('spinbutton', { name: 'Distance', exact: true }).waitFor();
+  await page.locator('.module[data-key=scene]').getByRole('tab', { name: 'Scene', exact: true }).click();
   assert.ok(await dimension.isChecked());
   await dimension.press('Home');
   assert.equal(await dimension.isChecked(), false);
