@@ -391,6 +391,7 @@ export function figureView(ui, h) {
   preview.style.cssText = 'display:block;max-width:100%;max-height:150px;margin:6px auto;object-fit:contain';
   const status = textNode('output', '', 'figure-size-status');
   const warning = textNode('span', '⚠');
+  warning.setAttribute('role','img');
   const errors = textNode('output', '');
   errors.setAttribute('role', 'status');
   const download = ui.action('Export', async () => {
@@ -402,7 +403,15 @@ export function figureView(ui, h) {
 
   let request = 0;
   const custom = document.createElement('div');
-  const svg = document.createElement('div');
+  const svgMode = ui.select('figure.svgMode', [
+    ['auto','Auto'], ['vector','Vector'], ['hybrid','Hybrid'],
+  ], defaults.svgMode, refresh);
+  const hybridDescription = 'Image with vector overlays';
+  svgMode.querySelector('option[value=hybrid]').title = hybridDescription;
+  const svg = ui.row('SVG content', svgMode);
+  const svgChoices = textNode('span', '', 'figure-svg-mode');
+  svgChoices.append(svgMode, warning);
+  svg.append(svgChoices);
   const alpha = document.createElement('div');
   custom.hidden = read('preset') !== 'custom';
   svg.hidden = read('format') !== 'svg';
@@ -415,7 +424,7 @@ export function figureView(ui, h) {
     svg.hidden = read('format') !== 'svg';
     alpha.hidden = !read('transparentBackground');
     status.textContent = resolved.width + '×' + resolved.height;
-    const message = resolved.svgWarning;
+    const message = (resolved.svgWarning ?? '').replace(hybridDescription, 'Hybrid');
     warning.hidden = !message || svg.hidden;
     warning.title = message;
     warning.setAttribute('aria-label', message);
@@ -436,7 +445,6 @@ export function figureView(ui, h) {
   const toggle = (label, key) => ui.row(label, ui.toggle('figure.' + key, defaults[key], refresh));
   const number = (label, key, limits) => ui.row(label, numberControl(ui, 'figure.' + key, defaults[key], limits, refresh));
   custom.append(number('Width (px)', 'width', {min:1,step:1}), number('Height (px)', 'height', {min:1,step:1}));
-  svg.append(select('SVG content','svgMode',[['auto','Automatic'],['vector','Vector elements'],['hybrid','Image with vector overlays']]), warning);
   alpha.append(select('Alpha','alphaMode',[['straight','Straight'],['premultiplied','Premultiplied']]));
   const frame = ui.toggle('figure.showFrame', exporter.showFrame(), on => exporter.showFrame(on));
   const presets = exporter.getCapabilities().presets.map(p => [p.id,p.label]);

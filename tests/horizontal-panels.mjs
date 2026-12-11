@@ -123,12 +123,28 @@ try {
   await place(result,'Attach below graph');
   await columns(result.locator('.toolbody > section'),result.locator('.figure-preview-column'),result.locator('.toolbody > div').last());
   await result.locator('.figure-preview-image[src]').waitFor();
+  await result.getByRole('radio',{name:'SVG',exact:true}).click();
+  const mode = result.getByRole('combobox',{name:'SVG content'});
+  const warning = result.getByRole('img',{name:/Hybrid/});
+  assert.deepEqual(await mode.locator('option').allTextContents(), ['Auto','Vector','Hybrid']);
+  const checkWarningPosition = async () => {
+    const select = await mode.boundingBox();
+    const icon = await warning.boundingBox();
+    assert.ok(icon && icon.x >= select.x + select.width && icon.x < select.x + select.width + 10);
+    assert.ok(Math.abs((icon.y + icon.height/2) - (select.y + select.height/2)) < 1);
+  };
+  await checkWarningPosition();
   await page.setViewportSize({width:390,height:844});
   await page.waitForFunction(() => !document.querySelector('.module[data-key=output] .toolbody').hasAttribute('data-columns'));
   const form = await result.locator('.toolbody > section').boundingBox();
   const preview=await result.locator('.figure-preview-column').boundingBox();
   assert.ok(preview.y >= form.y+form.height-1);
   assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth),390);
+  await checkWarningPosition();
+  await mode.selectOption('hybrid');
+  assert.equal(await warning.count(),0);
+  await result.getByRole('radio',{name:'PNG',exact:true}).click();
+  assert.equal(await mode.isVisible(),false);
   assert.deepEqual(errors,[]);
   console.log(engine + ': wide sections, shared dock, advanced controls, full-width tables and phone layout passed.');
 } finally { await browser.close(); }
