@@ -581,6 +581,11 @@ hr.navgroup { border: 0; border-top: 1px solid var(--rule); margin: 4px 8px; }
   .dock { z-index:3; align-self:start; width:max-content; max-width:42%; max-height:100%;
     margin:0; padding:0; gap:0; background:transparent; pointer-events:none; }
   .dock > .module { flex:0 1 auto; min-height:0; pointer-events:auto; }
+  /* Panels stacked at a side each take the height they need, and the column scrolls as one.
+     A panel alone in its column fits it and scrolls its own content under its header. */
+  :is(#left,#right) { scrollbar-width:none; }
+  :is(#left,#right) > .module:not(:only-child) { flex:none; }
+  :is(#left,#right) > .module:not(:only-child) .module-content { overscroll-behavior:auto; }
   .dock .module-content { min-height:0; }
   .module-head,.module .tabs { flex-shrink:0; }
   :is(#left,#right) { grid-row:2/3; }

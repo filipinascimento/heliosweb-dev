@@ -92,16 +92,39 @@ try {
   await tab('explore','Interaction styles');
   await page.setViewportSize({width:1300,height:540});
   await settled();
+  // Stacked panels keep the height they need in a short window, and their column scrolls as
+  // one. No panel scrolls on its own.
+  const column = page.locator('#right');
+  const scrolled = () => column.evaluate(node=>node.scrollTop);
+  for (const key of ['explore','scene'])
+    assert.equal(await panel(key).locator('.module-content').evaluate(n=>n.scrollHeight-n.clientHeight),0,key+' shows all of its content');
+  assert.ok(await column.evaluate(node=>node.scrollHeight-node.clientHeight)>100);
   const anchors = await headers();
-  const body = panel('explore').locator('.module-content');
-  await body.evaluate(n=>n.scrollTop=n.scrollHeight);
-  const before = await body.evaluate(n=>n.scrollTop);
-  assert.ok(before>0);
-  await body.hover();
-  await page.mouse.wheel(0,1200);
+  const more = hint => page.locator('.column-hints .scroll-hint[data-edge='+hint+']:not([hidden])');
+  await more('down').waitFor();
+  assert.equal(await more('up').count(),0);
+  await panel('explore').locator('.module-content').hover();
+  await page.mouse.wheel(0,120);
+  await page.waitForFunction(()=>document.getElementById('right').scrollTop>0);
   await settled();
-  assert.deepEqual(await headers(),anchors);
-  assert.deepEqual(await page.evaluate(()=>[window.scrollY,document.getElementById('right').scrollTop]),[0,0]);
+  const moved = await scrolled();
+  for (const [index,top] of (await headers()).entries())
+    assert.ok(Math.abs(top-(anchors[index]-moved))<1,'Both panels move together');
+  assert.equal(await page.evaluate(()=>window.scrollY),0);
+  await more('up').waitFor();
+  // The hint below pages the column. Choosing a panel in the navigation brings it back.
+  await more('down').locator('span').click();
+  await page.waitForFunction(from=>document.getElementById('right').scrollTop>from+40,moved);
+  // The hint scrolls smoothly. Wait until the column rests.
+  await page.evaluate(()=>new Promise(done=>{
+    const node=document.getElementById('right');
+    let last=-1, still=0;
+    const tick=()=>{ still=node.scrollTop===last?still+1:0; last=node.scrollTop; still>8?done():requestAnimationFrame(tick); };
+    tick();
+  }));
+  await nav('explore');
+  await page.waitForFunction(()=>document.getElementById('right').scrollTop===0);
+  for (const [index,top] of (await headers()).entries()) assert.ok(Math.abs(top-anchors[index])<1);
 
   // A real change to the graph's clear color must reach the composited pixel
   // under each glass surface. Computed blur alone won't detect an opaque ancestor.

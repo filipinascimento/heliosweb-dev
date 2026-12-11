@@ -54,6 +54,15 @@ const railHints = [
     content: () => [...$('nav').querySelectorAll('button')],
   }),
 ];
+// A column of stacked panels scrolls as one, so its hints sit over the column.
+const columnHintLayer = el('div', null, 'column-hints');
+$('studio').append(columnHintLayer);
+const columnHints = ['left', 'right'].map((side) =>
+  mountScrollHints($(side), { host: columnHintLayer, axes: ['y'] }),
+);
+function refreshColumnHints() {
+  for (const hints of columnHints) hints.refresh();
+}
 const placements = new Map();
 const rowEnds = createRowEnds($('studio'), scheduleDraft);
 const rowHeights = {};
@@ -256,6 +265,7 @@ function hide(key) {
   for (const hints of p.hints) hints.release();
   p.box.remove();
   panels.delete(key);
+  refreshColumnHints();
   if (sectionOf(key)) refreshOwner(key);
 }
 function setPinned(p, value) {
@@ -276,6 +286,7 @@ function place(p, dock, x, y) {
   p.y = y;
   if (p.dock === 'float') fitFloat(p);
   else for (const property of ['left', 'top', '--float-top']) p.box.style.removeProperty(property);
+  refreshColumnHints();
 }
 // A floating panel keeps at least this much of itself inside the window.
 const floatMinHeight = 160;
@@ -490,8 +501,20 @@ function show(key, tab) {
       if (!other.pinned) hide(other.key);
   const visible = openPanel(key, tab);
   focus(key);
-  visible.box.querySelector('.module-head').scrollIntoView({ block: 'nearest', inline: 'nearest' });
+  reveal(visible.box);
   scheduleDraft();
+}
+// Bring a panel into view. In a column that scrolls as one, a panel that is partly out of
+// view starts at the top of the column.
+function reveal(box) {
+  const column = box.parentElement;
+  const frame = box.getBoundingClientRect();
+  const view = column.getBoundingClientRect();
+  const cut =
+    column.scrollHeight > column.clientHeight + 1 &&
+    (frame.top < view.top - 1 || frame.bottom > view.bottom + 1);
+  if (cut) box.scrollIntoView({ block: 'start', inline: 'nearest' });
+  else box.querySelector('.module-head').scrollIntoView({ block: 'nearest', inline: 'nearest' });
 }
 function paint(p, tab) {
   p.lifetime?.abort();

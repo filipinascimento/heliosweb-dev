@@ -2,6 +2,8 @@
 
 ## Studio workspace prototype
 
+Panels stacked in a side dock each take the height they need, and the column scrolls as one. They used to share the column in proportion to their content, so switching a tab resized the panels and each one scrolled on its own. Scroll hints sit over the column, and choosing a panel in the navigation brings it into view. A panel alone in its column still fits it and scrolls its content under its header.
+
 A floating panel stays inside the window. It ends 8 px above the bottom edge and scrolls its content there, where it used to run off the window. When the window shrinks, or the panel is dropped with only its header in view, it moves so that at least 160 px of it stays visible. A narrower window moves it left. Its chosen position is kept, so it returns when the window grows again.
 
 The navigation has scroll hints. In a short window the rail shows a chevron on its bottom edge when tools are hidden below, and one on its top edge after scrolling. On a phone the strip of tools shows them at its left and right ends. Pressing a hint pages through the navigation.
