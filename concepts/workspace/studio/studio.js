@@ -42,6 +42,18 @@ const panelIcon = id => {
 };
 const panelSurface = setupPanelSurface($('studio'));
 const phoneSheet = mountPhoneSheet($('studio'));
+// The navigation scrolls as a whole rail on a desktop and as a strip of tools on a phone.
+// The rail itself scrolls, so its hints lie in a layer over the workspace.
+const railHintLayer = el('div', null, 'rail-hints');
+$('studio').append(railHintLayer);
+const railHints = [
+  mountScrollHints($('library'), { host: railHintLayer, axes: ['y'] }),
+  mountScrollHints($('nav'), {
+    host: railHintLayer,
+    axes: ['x'],
+    content: () => [...$('nav').querySelectorAll('button')],
+  }),
+];
 const placements = new Map();
 const rowEnds = createRowEnds($('studio'), scheduleDraft);
 const rowHeights = {};
@@ -812,6 +824,7 @@ function renderNavigation() {
     }
   }
   $('panel-links').replaceChildren(items);
+  for (const hints of railHints) hints.refresh();
   focus(focusKey);
   if (active) nav.get(active)?.focus();
 }

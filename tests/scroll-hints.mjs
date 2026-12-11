@@ -65,6 +65,19 @@ try {
   await page.evaluate(() => { document.body.dataset.sheet = 'half'; });
   await panel.locator(shown).first().waitFor();
 
+  // The strip of tools along the bottom marks the tools scrolled out of view, and pages to them.
+  const strip = page.locator('#nav');
+  const railHint = (edge) => page.locator('.rail-hints ' + shown + '[data-edge=' + edge + '] span');
+  await strip.evaluate((nav) => nav.scrollTo(0, 0));
+  await railHint('left').waitFor({ state: 'hidden' });
+  await railHint('right').waitFor();
+  const [stripBox, nextBox] = await Promise.all([strip.boundingBox(), railHint('right').boundingBox()]);
+  assert.ok(nextBox.x > stripBox.x + stripBox.width / 2 && nextBox.x + nextBox.width <= stripBox.x + stripBox.width + 1);
+  assert.ok(nextBox.y >= stripBox.y && nextBox.y + nextBox.height <= stripBox.y + stripBox.height + 1);
+  await railHint('right').click();
+  await page.waitForFunction(() => document.querySelector('#nav').scrollLeft > 100);
+  await railHint('left').waitFor();
+
   const tools = await page.evaluate(() => {
     const visible = [...document.querySelectorAll('.canvas-tool')].filter((tool) => tool.getClientRects().length);
     const row = getComputedStyle(document.querySelector('.canvas-tool-row'));
@@ -147,8 +160,24 @@ try {
   assert.ok((await lanes()).every((top, index) => (index === pressed ? top > 0 : top === 0)), 'Only the pressed column scrolls');
   assert.equal(await scene.locator('.module-content').evaluate((el) => el.scrollTop), 0);
   if (process.env.REVIEW_DIR) await wide.screenshot({ path: resolve(process.env.REVIEW_DIR, 'scroll-hints-columns.png') });
+
+  // The navigation rail fits this window and has no hint. In a short window it scrolls as a
+  // whole, so the hint lies on the rail's bottom edge and pages through it.
+  const rail = wide.locator('#library');
+  const railMark = (edge) => wide.locator('.rail-hints ' + shown + '[data-edge=' + edge + ']');
+  assert.equal(await wide.locator('.rail-hints ' + shown).count(), 0);
+  await wide.setViewportSize({ width: 1440, height: 520 });
+  await railMark('down').waitFor();
+  const [railBox, markBox] = await Promise.all([rail.boundingBox(), railMark('down').boundingBox()]);
+  assert.ok(markBox.x >= railBox.x && markBox.x + markBox.width <= railBox.x + railBox.width);
+  assert.ok(Math.abs(markBox.y + markBox.height - (railBox.y + railBox.height)) <= 1);
+  await railMark('down').locator('span').click();
+  await wide.waitForFunction(() => document.querySelector('#library').scrollTop > 40);
+  await railMark('up').waitFor();
+  assert.ok(await wide.locator('#save').isVisible());
+  if (process.env.REVIEW_DIR) await wide.screenshot({ path: resolve(process.env.REVIEW_DIR, 'scroll-hints-rail.png') });
   assert.deepEqual(errors, []);
-  console.log(engine + ': scroll hints mark and scroll hidden content in panels, columns and any mounted region; phone tools are compact and blurred.');
+  console.log(engine + ': scroll hints mark and scroll hidden content in panels, columns, the navigation and any mounted region; phone tools are compact and blurred.');
 } finally {
   await browser.close();
 }
