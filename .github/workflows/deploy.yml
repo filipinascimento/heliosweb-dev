@@ -113,6 +113,7 @@ jobs:
           node tests/dimension-tool.mjs http://127.0.0.1:8719 ./helios-web
           node tests/phone-sheet.mjs http://127.0.0.1:8719 ./helios-web
           node tests/scroll-hints.mjs http://127.0.0.1:8719 ./helios-web
+          node tests/library-interface.mjs http://127.0.0.1:8719 ./helios-web
           node smoke.mjs http://127.0.0.1:8719 ./helios-web
 
       - uses: actions/upload-pages-artifact@v3
