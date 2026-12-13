@@ -8,8 +8,8 @@ const origin = process.argv[2] || 'http://127.0.0.1:8719';
 const { chromium } = createRequire(resolve(process.argv[3] || '../helios-web', 'package.json'))('playwright');
 const browser = await chromium.launch({ args: ['--enable-unsafe-swiftshader'] });
 
-async function open(page, query) {
-  await page.goto(new URL(`/?renderer=webgl&nodes=200&session=0${query}`, origin).href);
+async function open(page, query, session = '&session=0') {
+  await page.goto(new URL(`/?renderer=webgl&nodes=200${session}${query}`, origin).href);
   await page.waitForFunction(() => {
     const status = window.__HELIOS_DIAGNOSTICS__;
     return status?.ready || status?.error;
@@ -44,7 +44,7 @@ try {
     };
   });
   assert.deepEqual([app.workspaces, app.preset, app.same, app.toolbars, app.oldPanels], [1, 'studio', true, 1, false]);
-  for (const name of ['Data', 'Inspector', 'Analyze', 'Mapping', 'Layout', 'Scene', 'Export', 'Open network', 'Save network']) {
+  for (const name of ['Overview', 'Data', 'Inspector', 'Analyze', 'Mapping', 'Layout', 'Scene', 'Export', 'Open network', 'Save network']) {
     assert.ok(app.rail.includes(name), `the rail has no "${name}": ${app.rail}`);
   }
 
@@ -94,6 +94,46 @@ try {
   const strip = await phone.locator('helios-navigation-rail').boundingBox();
   assert.ok(strip && strip.x >= 0 && strip.y >= 0 && strip.x + strip.width <= 391 && strip.y + strip.height <= 845, `the navigation is off the phone's screen: ${JSON.stringify(strip)}`);
   assert.deepEqual(phoneErrors, []);
+
+  // With the sessions of the app the studio keeps workspaces: the list at the top of the rail, the overview
+  // as the first rail entry, and a save. A second visit shows its own network and offers the first.
+  const context = await browser.newContext({ viewport: { width: 1400, height: 900 } });
+  const kept = await context.newPage();
+  const keptErrors = [];
+  kept.on('pageerror', (error) => keptErrors.push(error.message));
+  const first = await open(kept, '&interface=studio', '');
+  assert.equal(first.ready, true, first.error);
+  await kept.waitForFunction(() => window.__heliosUI?.documents?.current?.());
+  await kept.locator('helios-document-switch').waitFor();
+  assert.equal(await kept.locator('helios-notice').count(), 0, 'a first visit has nothing to resume');
+  await kept.locator('helios-navigation-rail').getByRole('button', { name: 'Workspace', exact: true }).click();
+  await kept.locator('helios-panel[panel-id="workspace"]').getByRole('heading', { name: 'Workspace' }).waitFor();
+  const saved = await kept.evaluate(async () => {
+    const documents = window.__heliosUI.documents;
+    window.__helios.states.set('behaviors.appearance.nodeSizeScale', 2.25);
+    await documents.save();
+    return { id: documents.current().id, state: documents.state, listed: (await documents.list()).length };
+  });
+  assert.equal(saved.state, 'saved');
+  assert.equal(saved.listed, 1);
+  await kept.locator('helios-document-switch').getByRole('button').first().click();
+  await kept.locator('helios-document-list').waitFor();
+  await kept.keyboard.press('Escape');
+  // `documents=0` shows the studio without workspaces.
+  const none = await open(kept, '&interface=studio&documents=0', '');
+  assert.equal(none.ready, true, none.error);
+  assert.equal(await kept.evaluate(() => window.__heliosUI.documents), null);
+  assert.equal(await kept.locator('helios-document-switch').count(), 0);
+  // The second visit.
+  const second = await open(kept, '&interface=studio', '');
+  assert.equal(second.ready, true, second.error);
+  const notice = kept.locator('helios-notice');
+  await notice.waitFor();
+  assert.match((await notice.textContent()).trim(), /^Resume /);
+  assert.notEqual(await kept.evaluate(() => window.__heliosUI.documents.current().id), saved.id);
+  await notice.getByRole('button', { name: /^(Resume|Choose…)$/ }).click();
+  assert.deepEqual(keptErrors, []);
+  await context.close();
   console.log('library interface: /app/?interface=studio boots the workspace interface from the packaged bundle, on a desktop and a phone');
 } finally {
   await browser.close();
