@@ -44,7 +44,9 @@ try {
     };
   });
   assert.deepEqual([app.workspaces, app.preset, app.same, app.toolbars, app.oldPanels], [1, 'studio', true, 1, false]);
-  for (const name of ['Mapping', 'Layout', 'Scene']) assert.ok(app.rail.includes(name), `the rail has no "${name}": ${app.rail}`);
+  for (const name of ['Data', 'Inspector', 'Analyze', 'Mapping', 'Layout', 'Scene', 'Export', 'Open network', 'Save network']) {
+    assert.ok(app.rail.includes(name), `the rail has no "${name}": ${app.rail}`);
+  }
 
   // A panel of the interface changes the instance.
   await page.locator('helios-navigation-rail').getByRole('button', { name: 'Scene & effects' }).click();
@@ -53,6 +55,23 @@ try {
   const before = await page.evaluate(() => window.__helios.mode());
   await scene.getByRole('switch', { name: /^Dimension/ }).click();
   await page.waitForFunction((before) => window.__helios.mode() !== before, before);
+
+  // Network data lists the nodes of the instance, and the mapping panel has its five tabs.
+  const rail = page.locator('helios-navigation-rail');
+  await rail.getByRole('button', { name: 'Network data' }).click();
+  const data = page.locator('helios-panel[panel-id="data"]');
+  await data.getByRole('heading', { name: 'Network data' }).waitFor();
+  await data.getByRole('tab', { name: 'Nodes' }).click();
+  await data.locator('helios-data-table').first().waitFor();
+  await rail.getByRole('button', { name: 'Mapping & style' }).click();
+  const mapping = page.locator('helios-panel[panel-id="mapping"]');
+  await mapping.getByRole('heading', { name: 'Mapping & style' }).waitFor();
+  assert.deepEqual(await mapping.getByRole('tab').allTextContents().then((tabs) => tabs.map((tab) => tab.trim())), ['Nodes', 'Edges', 'Labels', 'Density', 'Legends']);
+  await mapping.locator('helios-mapping-board').first().waitFor();
+  // "Save network" of the rail opens the Export panel at its Network tab.
+  await rail.getByRole('button', { name: 'Save network' }).click();
+  const exported = page.locator('helios-panel[panel-id="export"]');
+  await exported.getByRole('tab', { name: 'Network', selected: true }).waitFor();
 
   // The canvas toolbar of the interface stands on the canvas.
   const toolbar = await page.locator('helios-canvas-toolbar').boundingBox();
@@ -72,8 +91,8 @@ try {
   const small = await open(phone, '&interface=studio');
   assert.equal(small.ready, true, small.error);
   assert.equal(await phone.locator('helios-workspace').count(), 1);
-  const rail = await phone.locator('helios-navigation-rail').boundingBox();
-  assert.ok(rail && rail.x >= 0 && rail.y >= 0 && rail.x + rail.width <= 391 && rail.y + rail.height <= 845, `the navigation is off the phone's screen: ${JSON.stringify(rail)}`);
+  const strip = await phone.locator('helios-navigation-rail').boundingBox();
+  assert.ok(strip && strip.x >= 0 && strip.y >= 0 && strip.x + strip.width <= 391 && strip.y + strip.height <= 845, `the navigation is off the phone's screen: ${JSON.stringify(strip)}`);
   assert.deepEqual(phoneErrors, []);
   console.log('library interface: /app/?interface=studio boots the workspace interface from the packaged bundle, on a desktop and a phone');
 } finally {
