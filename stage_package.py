@@ -1,7 +1,8 @@
 """What the website's packaging functions do not do yet for helios-web 0.13.
 
-The ES build of the package is three files that import each other: `helios-web.es.js` (the engine),
-`helios-web-ui.es.js` (the interface library) and `helios-web-ui-base.es.js` (what both share). The app imports
+The ES build of the package is four files that import each other: `helios-web.es.js` (the engine),
+`helios-web-ui.es.js` (the interface library), `helios-web-ui-base.es.js` (what both share) and
+`helios-web-ui-network.es.js` (the part of the interface that imports helios-network). The app imports
 `{ Helios, EVENTS }` from the package sources. The pinned website stages the engine file alone and rewrites the
 import line the app had in 0.12. This module does the rest; remove it when the pinned website does.
 """
