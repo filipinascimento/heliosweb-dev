@@ -1,4 +1,4 @@
-// The workspace interface of the helios-web library in the packaged app: /app/?interface=studio
+// The workspace interface of the helios-web library in the packaged app: /app/ (the studio is the default)
 // Run against a packaged site, e.g. node tests/library-interface.mjs http://127.0.0.1:8719 ./helios-web
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
@@ -78,11 +78,16 @@ try {
   assert.ok(toolbar && toolbar.width > 40 && toolbar.height > 20, 'the canvas toolbar has no box');
   assert.deepEqual(errors, []);
 
-  // Without the flag the app keeps the panels of 0.12.
+  // Without the flag the app is the same studio: the workspace is the interface of the package since 0.13.
   const standard = await open(page, '');
   assert.equal(standard.ready, true, standard.error);
+  assert.equal(await page.locator('helios-workspace').count(), 1);
+  assert.equal(await page.evaluate(() => window.__heliosUI?.preset?.id ?? null), 'studio');
+  // `interface=off` builds no interface at all.
+  const off = await open(page, '&interface=off');
+  assert.equal(off.ready, true, off.error);
   assert.equal(await page.locator('helios-workspace').count(), 0);
-  assert.equal(await page.evaluate(() => Boolean(window.__heliosSelectionPanel)), true);
+  assert.equal(await page.evaluate(() => window.__helios.ui ?? null), null);
 
   // A phone: the interface boots, and its navigation is on the screen.
   const phone = await browser.newPage({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });

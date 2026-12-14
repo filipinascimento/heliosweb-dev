@@ -151,14 +151,11 @@ function ensure(key) {
       : show(k, compact() ? 'free' : 'right');
     panel.setCollapsed(false);
     if (!channel) return;
-    const tab = channel.mode === 'node' ? 'Nodes' : 'Edges';
-    panel.body.querySelector('button[aria-label="' + tab + '"]').click();
-    const picker = panel.body.querySelector(
-      'select[aria-label="Visual channel"]',
-    );
-    picker.value = channel.key;
-    picker.dispatchEvent(new Event('change', { bubbles: true }));
-    picker.focus();
+    // Since helios-web 0.13 the mappers panel is the Mapping view of the workspace, which opens at a channel.
+    ui.open('mapping', {
+      tab: channel.mode === 'node' ? 'nodes' : 'edges',
+      params: { channel: channel.key },
+    });
   };
   let view;
   if (key === 'distribution') view = distribution(h, network, sample);

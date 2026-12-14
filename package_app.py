@@ -10,6 +10,7 @@ WEBSITE = ROOT / "website"
 SITE = WEBSITE / "site"
 sys.path.insert(0, str(WEBSITE / "scripts"))
 from build_docs import VENDOR_DIR, stage_example_assets, write_app_route
+from stage_package import point_app_at_package, stage_interface_files
 
 repos = {"helios-web": ROOT / "helios-web", "helios-network": ROOT / "helios-network-v2",
          "heliosweb.io": WEBSITE}
@@ -26,7 +27,9 @@ for name, checkout in repos.items():
     revisions[name] = revision
 
 stage_example_assets()
+stage_interface_files(repos["helios-web"] / "dist", VENDOR_DIR)
 write_app_route()
+point_app_at_package(SITE / "app" / "main.js")
 shutil.copytree(ROOT / "concepts" / "workspace", SITE / "concepts" / "workspace", dirs_exist_ok=True)
 assets = SITE / "docs" / "assets"
 shutil.copytree(VENDOR_DIR, assets / "vendor" / "helios", dirs_exist_ok=True)

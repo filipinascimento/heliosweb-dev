@@ -20,14 +20,16 @@ try {
   }, undefined, { timeout: 90000 });
   const status = await page.evaluate(() => ({
     ...window.__HELIOS_DIAGNOSTICS__,
-    selectionPanel: Boolean(window.__heliosSelectionPanel),
+    workspaces: document.querySelectorAll('helios-workspace').length,
+    preset: window.__heliosUI?.preset?.id ?? null,
     nativeTopology: window.__helios?.network?.__heliosSupportsForceTopology,
   }));
   assert.equal(new URL(page.url()).pathname, '/app/');
   assert.equal(status.ready, true, status.error);
   assert.equal(status.nodeCount, 200);
   assert.ok(status.edgeCount > 0);
-  assert.equal(status.selectionPanel, true);
+  // The app's interface is the workspace of the package, with the studio preset.
+  assert.deepEqual([status.workspaces, status.preset], [1, 'studio']);
   assert.equal(status.nativeTopology, true);
   await page.goto(new URL('/concepts/workspace/', origin).href);
   await page.getByRole('button', { name: 'Reed Inlet', exact: true }).click();
@@ -38,10 +40,13 @@ try {
   await page.goto(studies.href + '#shelf');
   await page.getByLabel('Color nodes by').selectOption({ label: 'Degree' });
   await page.getByLabel('Color nodes by').selectOption({ label: 'Field' });
+  // Since helios-web 0.13 the mappers panel is the Mapping view: its channel editor shows the channel asked for.
+  const editing = (scope, channel) => page.waitForFunction(([scope, channel]) => [...document.querySelectorAll('helios-channel-editor')]
+    .some(editor => editor.checkVisibility() && editor.scope === scope && editor.channel === channel), [scope, channel]);
   await page.getByRole('button', { name: 'Edit edge width mapping' }).click();
-  assert.equal(await page.getByLabel('Visual channel').inputValue(), 'width');
+  await editing('edge', 'width');
   await page.getByRole('button', { name: 'Edit node size mapping' }).click();
-  assert.equal(await page.getByLabel('Visual channel').inputValue(), 'size');
+  await editing('node', 'size');
   await page.goto(studies.href + '#ledger');
   await page.getByRole('searchbox', { name: 'Search sheet rows' }).fill('Protein folding');
   await page.getByRole('button', { name: 'Protein folding' }).click();
